@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, SIGNS } from './path.js';
-import { addSigns } from './signs.js';
+import { addSigns, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
 
@@ -16,9 +16,15 @@ const fallback = () => root.classList.add('is-static');
 
 function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.35;
   const scene = makeWorld();
   const bike = makeBike();
+  bike.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(bike.group);
+  addCafeSign(scene);
   const signs = addSigns(scene, infos.map((el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent })));
   const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 160);
   let shown = null, dirty = true, caption, reading;

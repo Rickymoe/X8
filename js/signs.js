@@ -37,7 +37,7 @@ export function addSigns(scene, texts) {
     const sign = new THREE.Group();
     sign.position.set(x, 0, z);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.57),
-      new THREE.MeshBasicMaterial({ map: face(texts[i].title, texts[i].body), fog: false }));
+      new THREE.MeshBasicMaterial({ map: face(texts[i].title, texts[i].body), fog: false, toneMapped: false }));
     board.position.set(0, 1.75, 0.04);
     const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.67, 0.06), iron);
     back.position.y = 1.75;
@@ -50,4 +50,27 @@ export function addSigns(scene, texts) {
     scene.add(sign);
     return sign;
   });
+}
+
+export function addCafeSign(scene) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 840;
+  canvas.height = 140;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#14201d';
+  g.fillRect(0, 0, 840, 140);
+  g.strokeStyle = g.fillStyle = '#f3d9a0';
+  g.lineWidth = 6;
+  g.strokeRect(10, 10, 820, 120);
+  g.font = 'italic 700 92px Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('Kaféen', 420, 74);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.7), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+  const cafe = scene.getObjectByName('kafé');
+  board.position.set(5.48, 3.5, cafe.getObjectByName('dør').children[0].position.z);
+  board.rotation.y = -Math.PI / 2;
+  cafe.add(board);
 }
