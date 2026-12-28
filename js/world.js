@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { END_Z, PARK_X } from './path.js';
+import { END_Z, PARK_X, JUNCTION_Z } from './path.js';
 import { makeBike } from './bike.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
@@ -88,20 +88,32 @@ export function makeWorld() {
   box(scene, 60, 0.2, length, 0, -0.16, mid, std(0x1a1d22));
   const wet = new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 0.48, metalness: 0, roughnessMap: pattern(128, 128, puddles, 1.5, 55) });
   box(scene, 6, 0.1, length, 0, -0.05, mid, wet).name = 'veibane';
-  for (const s of [-1, 1]) {
-    box(scene, 2.5, 0.12, length, 4.25 * s, -0.03, mid, std(0x4a4640));
-    box(scene, 0.14, 0.14, length, 3.05 * s, -0.02, mid, std(0x77716a));
-  }
+  const paving = std(0x4a4640), kerb = std(0x77716a);
+  const run = (s, from, to) => {
+    box(scene, 2.5, 0.12, from - to, 4.25 * s, -0.03, (from + to) / 2, paving);
+    box(scene, 0.14, 0.14, from - to, 3.05 * s, -0.02, (from + to) / 2, kerb);
+  };
+  run(1, mid + length / 2, mid - length / 2);
+  run(-1, mid + length / 2, JUNCTION_Z + 3);
+  run(-1, JUNCTION_Z - 3, mid - length / 2);
   const stripes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.01, 1.6), std(0x8f8a7e), 49);
   for (let i = 0; i < 49; i++) stripes.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-1.6, 0.006, 14 - i * 4));
   scene.add(stripes);
 
   // Like deler samles og tegnes i ett kall per navn og farge.
   const bits = new Map();
+  // Sidegaten bygges som hovedgaten og vris 90 grader på plass.
+  const side = new THREE.Group();
+  side.name = 'sidegate';
+  side.position.z = JUNCTION_Z;
+  side.rotation.y = Math.PI / 2;
+  side.updateMatrix();
+  scene.add(side);
+  let street = null;
   const put = (name, material, w, h, d, x, y, z) => {
     const key = name + material.uuid;
     if (!bits.has(key)) bits.set(key, { name, material, list: [] });
-    bits.get(key).list.push([w, h, d, x, y, z]);
+    bits.get(key).list.push([w, h, d, x, y, z, street]);
   };
 
   const plaster = pattern(64, 64, (x, y) => Math.round(215 + noise(x, y, 8, 64) * 30 + (hash(x, y) - 0.5) * 20), 1, 1);
@@ -117,13 +129,13 @@ export function makeWorld() {
   const lit = [0xffc878, 0xe89a55, 0xf4dcae].map(flat), dark = flat(0x1d2634), curtain = flat(0x9a5a3c);
   const lampGlass = flat(0xffe2a8), soil = std(0x5a3a22), leaf = std(0x2f5a34), bloom = [0xc0453a, 0xd9a13b, 0xd8d2c4].map(flat);
 
-  for (const s of [-1, 1]) {
-    let z = 16;
-    while (z > -185) {
+  const houses = (s, from, to, skip) => {
+    let z = from;
+    while (z > to) {
       const d = 5 + rnd() * 4, h = 3.2 + rnd() * 2.6, depth = 4 + rnd() * 2, centre = z - d / 2;
       z -= d + 0.3 + rnd() * 1.2;
       // Plass til kaféen på høyre side.
-      if (s === 1 && centre > CAFE_Z - 9 && centre < CAFE_Z + 9) continue;
+      if (skip(centre, d)) continue;
       const x = s * (5.5 + depth / 2), face = pick(facades);
       // Flisene får samme størrelse på alle hus: skaler UV etter veggens mål.
       const shell = new THREE.BoxGeometry(depth, h, d), uv = shell.attributes.uv;
@@ -135,7 +147,7 @@ export function makeWorld() {
       top.rotation.x = -Math.PI / 2;
       top.scale.z = 0.55;
       top.position.set(x, h + depth * 0.62 * 0.55 * 0.5, centre);
-      scene.add(wall, top);
+      (street ?? scene).add(wall, top);
 
       // Utstikk regnet fra veggen og ut mot gaten.
       const out = (n) => s * (5.5 - n);
@@ -170,7 +182,12 @@ export function makeWorld() {
         }
       }
     }
-  }
+  };
+  houses(1, 16, -185, (c) => c > CAFE_Z - 9 && c < CAFE_Z + 9);
+  houses(-1, 16, -185, (c, d) => c - d / 2 < JUNCTION_Z + 5.5 && c + d / 2 > JUNCTION_Z - 5.5);
+  street = side;
+  for (const s of [-1, 1]) houses(s, -12, -48, () => false);
+  street = null;
 
   // Liv på fortauet.
   for (const [z, s] of [[-12, -1], [-52, 1], [-88, -1], [-116, -1]]) {
@@ -184,7 +201,7 @@ export function makeWorld() {
     put('postkasse', red, 0.34, 0.46, 0.42, s * 5.1, 1, z);
     put('postkasse', flat(0xe8c56a), 0.02, 0.04, 0.24, s * 4.92, 1.08, z);
   }
-  const parked = makeBike().group;
+  const parked = makeBike({ goods: false }).group;
   parked.position.set(-4.9, 0.04, -44);
   parked.rotation.y = 0.12;
   scene.add(parked);
@@ -193,10 +210,11 @@ export function makeWorld() {
   for (const { name, material, list } of bits.values()) {
     const mesh = new THREE.InstancedMesh(unit, material, list.length);
     mesh.name = name;
-    list.forEach(([w, h, d, x, y, z], i) => {
+    list.forEach(([w, h, d, x, y, z, frameOf], i) => {
       dummy.scale.set(w, h, d);
       dummy.position.set(x, y, z);
       dummy.updateMatrix();
+      if (frameOf) dummy.matrix.premultiply(frameOf.matrix);
       mesh.setMatrixAt(i, dummy.matrix);
     });
     scene.add(mesh);
@@ -229,6 +247,28 @@ export function makeWorld() {
     scene.add(sprite, spot);
     reflect(scene, 2.1 * s, z + 3, 0.7, 11);
     lamps.push(new THREE.Vector3(3 * s, 3.1, z));
+  }
+
+  // Sidegaten: vei, fortau og lykter. Skiltene settes opp i signs.js.
+  const asphalt = new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 0.55, roughnessMap: pattern(128, 128, puddles, 12, 1.5) });
+  box(scene, 47, 0.1, 6, -26.5, -0.05, JUNCTION_Z, asphalt);
+  for (const s of [-1, 1]) {
+    box(scene, 44.5, 0.12, 2.5, -27.75, -0.031, JUNCTION_Z + 4.25 * s, paving);
+    box(scene, 44.5, 0.14, 0.14, -27.75, -0.021, JUNCTION_Z + 3.05 * s, kerb);
+  }
+  for (const [x, s] of [[-11, 1], [-25, -1], [-39, 1]]) {
+    const z = JUNCTION_Z + 3.6 * s;
+    box(scene, 0.12, 3.4, 0.12, x, 1.7, z, iron);
+    box(scene, 0.06, 0.06, 0.7, x, 3.4, JUNCTION_Z + 3.3 * s, iron);
+    box(scene, 0.22, 0.16, 0.22, x, 3.3, JUNCTION_Z + 3 * s, flat(0xffdfa0));
+    const sprite = new THREE.Sprite(halo);
+    sprite.position.set(x, 3.3, JUNCTION_Z + 3 * s);
+    sprite.scale.set(1.8, 1.8, 1);
+    const spot = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), pool);
+    spot.rotation.x = -Math.PI / 2;
+    spot.position.set(x, 0.045, JUNCTION_Z + 2.6 * s);
+    scene.add(sprite, spot);
+    lamps.push(new THREE.Vector3(x, 3.1, JUNCTION_Z + 3 * s));
   }
 
   // Kaféen: fasaden vender mot gaten (-x), med et grunt rom bak vinduene.
@@ -327,9 +367,9 @@ export function makeWorld() {
   }
   // Sykkelstativet bak og foran der sykkelen settes.
   for (const z of [-0.75, 0.75]) {
-    box(cafe, 0.05, 0.5, 0.05, PARK_X + 0.2, 0.25, END_Z + z, iron);
-    box(cafe, 0.05, 0.5, 0.05, PARK_X + 0.6, 0.25, END_Z + z, iron);
-    box(cafe, 0.45, 0.05, 0.05, PARK_X + 0.4, 0.5, END_Z + z, iron);
+    box(cafe, 0.05, 0.5, 0.05, PARK_X + 0.65, 0.25, END_Z + z, iron);
+    box(cafe, 0.05, 0.5, 0.05, PARK_X + 1.05, 0.25, END_Z + z, iron);
+    box(cafe, 0.45, 0.05, 0.05, PARK_X + 0.85, 0.5, END_Z + z, iron);
   }
   const front = new THREE.Mesh(new THREE.PlaneGeometry(9, 11), pool);
   front.rotation.x = -Math.PI / 2;
@@ -358,11 +398,13 @@ export function makeWorld() {
   return scene;
 }
 
-export function lightLamps(scene, z) {
+export function lightLamps(scene, z, x = 0, heading = 0) {
   const { lamps, lights, moon } = scene.userData;
   // Skyggen følger sykkelen.
-  moon.position.set(-6, 10, z + 5);
-  moon.target.position.set(0, 0, z - 4);
-  [...lamps].sort((a, b) => Math.abs(a.z - z + 6) - Math.abs(b.z - z + 6))
+  const fx = -Math.sin(heading), fz = -Math.cos(heading);
+  moon.position.set(x - 6, 10, z + 5);
+  moon.target.position.set(x + fx * 4, 0, z + fz * 4);
+  const far = (lamp) => Math.hypot(lamp.x - x - fx * 6, lamp.z - z - fz * 6);
+  [...lamps].sort((a, b) => far(a) - far(b))
     .slice(0, lights.length).forEach((at, i) => lights[i].position.copy(at));
 }

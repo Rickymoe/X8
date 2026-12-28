@@ -12,6 +12,11 @@
   <main class="film">
     <div class="stage">
       <canvas aria-label="En sykkeltur gjennom en kveldsgate til en kafé" role="img"></canvas>
+      <button type="button" class="turn" hidden>
+        <span>Sving til Tjenester</span>
+        <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M5 3l14 9-6.2 1.2 3.6 6.6-3 1.6-3.5-6.7L5 19z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="back" hidden>Tilbake til krysset</button>
       <section class="scene is-on" data-i="0">
         <h1>Turen</h1>
         <p>En sykkel, en stille gate og litt kveld igjen.</p>
@@ -20,9 +25,13 @@
       <section class="scene" data-i="1"><h2>Rundt sykkelen</h2><p>Messingfarget ramme, lærsete og lykta på.</p></section>
       <section class="scene" data-i="2"><h2>Opp i setet</h2><p>Hendene på styret. Gaten ligger foran deg.</p></section>
       <section class="scene" data-i="3"><h2>Av gårde</h2><p>Ingen hast. Lyktene tar deg videre.</p></section>
-      <section class="info" data-sign="0"><h3>Om oss</h3><p>Midlertidig tekst. Her forteller vi hvem vi er.</p></section>
+      <section class="info" data-sign="0"><h3>Om oss</h3><p>En eier, to baristaer og fire servitører. Stikk innom.</p></section>
       <section class="info" data-sign="1"><h3>Åpningstider</h3><p>Midlertidig tekst. Her står dagene og klokkeslettene.</p></section>
       <section class="info" data-sign="2"><h3>Finn oss</h3><p>Midlertidig tekst. Her står adressen og veien hit.</p></section>
+      <section class="info" data-service="0"><h3>Kaffe</h3><p>Ferske bønner og fulle kanner, levert til jobben.</p></section>
+      <section class="info" data-service="1"><h3>Te</h3><p>Løsvekt og kanner, på samme runde.</p></section>
+      <section class="info" data-service="2"><h3>Bakeri</h3><p>Wienerbrød og rundstykker, bakt samme morgen.</p></section>
+      <section class="info" data-service="3"><h3>Lunsjpakker</h3><p>Ferdig smurt til møtet. Bestill dagen før.</p></section>
       <section class="scene" data-i="4"><h2>Kaféen</h2><p>Sett fra deg sykkelen. Det er lys inne.</p></section>
     </div>
   </main>

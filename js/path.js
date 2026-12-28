@@ -12,12 +12,17 @@ export const progress = (scrollY, top, height, viewport) => clamp((scrollY - top
 export const SIGNS = [[38.5, 2.3], [67.5, -2.3], [95.5, 2.3]].map(([d, x]) => ({ d, x, z: -(d + 8) }));
 
 // Scrollen fordeles tettere der det går sakte: ved skiltene, i starten og i slutten.
+// Krysset der Tjenester går ut til venstre.
+export const JUNCTION_Z = -57;
+export const SIDE_SIGNS = [-16, -23, -30, -37].map((x, i) => ({ x, z: JUNCTION_Z + (i % 2 ? -2.3 : 2.3) }));
+const SIDE_START = -8, SIDE_END = -33;
+
 const STEPS = 1400;
 const bump = (d, at, width, k) => k * Math.exp(-(((d - at) / width) ** 2));
 const table = [0];
 for (let i = 1; i <= STEPS; i++) {
   const d = (i - 0.5) / STEPS * -END_Z;
-  const density = SIGNS.reduce((sum, s) => sum + bump(d, s.d, 2.5, 8), 1 + bump(d, 0, 4, 3) + bump(d, -END_Z, 4, 3));
+  const density = SIGNS.reduce((sum, s) => sum + bump(d, s.d, 2.5, 8), 1 + bump(d, 0, 4, 3) + bump(d, -END_Z, 4, 3) + bump(d, 36, 5, 1.5));
   table.push(table[i - 1] + density);
 }
 const share = table.map((v) => v / table[STEPS]);
@@ -78,4 +83,22 @@ export function cameraAt(p) {
   if (p <= 0.86) return seat;
   const t = smooth(0.86, 0.99, p);
   return { pos: mix3(seat.pos, [-0.6, 1.8, END_Z + 7], t), look: mix3(seat.look, [4.4, 1.1, END_Z - 2.5], t) };
+}
+
+// heading 0 er mot -z, π/2 er mot -x.
+export const sideAt = (u) => ({ x: mix(SIDE_START, SIDE_END, clamp(u)), z: JUNCTION_Z, heading: Math.PI / 2 });
+
+// Myk sving (Bézier) fra stedet man trykket til starten av sidegaten.
+export function turnAt(t, z0) {
+  const points = [[0, z0], [0, JUNCTION_Z], [-2, JUNCTION_Z], [SIDE_START, JUNCTION_Z]];
+  const e = smooth(0, 1, t), f = 1 - e;
+  const value = (k) => f ** 3 * points[0][k] + 3 * f * f * e * points[1][k] + 3 * f * e * e * points[2][k] + e ** 3 * points[3][k];
+  const slope = (k) => 3 * f * f * (points[1][k] - points[0][k]) + 6 * f * e * (points[2][k] - points[1][k]) + 3 * e * e * (points[3][k] - points[2][k]);
+  const heading = t <= 0 ? 0 : t >= 1 ? Math.PI / 2 : Math.atan2(-slope(0), -slope(1));
+  return { x: value(0), z: value(1), heading };
+}
+
+export function rideView({ x, z, heading }) {
+  const fx = -Math.sin(heading), fz = -Math.cos(heading);
+  return { pos: [x - fx * 1.6, 2.1, z - fz * 1.6], look: [x + fx * 5, 0.9, z + fz * 5] };
 }

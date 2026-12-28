@@ -37,3 +37,15 @@ h2 { font-size: clamp(1.4rem, 4vw, 2rem); }
   .hint { margin-top: 4px; }
 }
 h3 { font-size: 1.3rem; margin-bottom: 4px; color: var(--gold); }
+
+/* Gateskiltet: knappen ligger over skiltet i 3D, med en musepeker som vinker. */
+.turn, .back { position: absolute; font: inherit; color: var(--ice); background: rgba(8, 12, 24, .78); border: 1px solid var(--gold); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+.turn[hidden], .back[hidden] { display: none; }
+.turn { transform: translate(-50%, 0); white-space: nowrap; }
+.turn svg { position: absolute; left: 78%; top: 70%; animation: point 1.2s ease-in-out infinite; }
+@keyframes point { 50% { transform: translate(-6px, -6px); } }
+.turn:focus-visible, .back:focus-visible { outline: 3px solid var(--ice); outline-offset: 3px; }
+.back { right: 16px; top: 16px; }
+.film.is-side { height: 500svh; }
+@media (prefers-reduced-motion: reduce) { .turn svg { animation: none; } }
+.is-static .turn, .is-static .back { display: none; }
