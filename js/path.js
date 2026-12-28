@@ -67,7 +67,9 @@ function orbit(t) {
 const saddle = (x, z) => ({ pos: [x, 1.55, z + 0.35], look: [x, 0.6, z - 4] });
 
 export function cameraAt(p) {
-  if (p < 0.32) return orbit(smooth(0.12, 0.32, p));
+  // Rask fra start og myk inn mot slutten, så første hakk merkes.
+  const x = clamp(p / 0.32);
+  if (p < 0.32) return orbit(x * (2 - x));
   if (p < 0.42) {
     const from = orbit(1), to = saddle(0, 0), t = smooth(0.32, 0.42, p);
     return { pos: mix3(from.pos, to.pos, t), look: mix3(from.look, to.look, t) };
