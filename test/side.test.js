@@ -11,9 +11,9 @@ test('svingen går fra hovedgaten inn i sidegaten', () => {
   near(a.x, 0); near(a.z, -40); near(a.heading, 0);
   near(b.x, sideAt(0).x); near(b.z, JUNCTION_Z); near(b.heading, Math.PI / 2);
 });
-test('scroll kjører vestover, og siste skilt ligger fortsatt foran', () => {
-  assert.ok(sideAt(1).x < sideAt(0.5).x && sideAt(0.5).x < sideAt(0).x);
-  assert.ok(sideAt(1).x - SIDE_SIGNS.at(-1).x > 3);
+test('scroll kjører vestover forbi alle fire skiltene', () => {
+  assert.ok(sideAt(0.4).x < sideAt(0.2).x && sideAt(0.2).x < sideAt(0).x);
+  assert.ok(sideAt(0.42).x < SIDE_SIGNS.at(-1).x - 3);
   assert.equal(SIDE_SIGNS.length, 4);
 });
 test('kameraet sitter bak sykkelen uansett retning', () => {

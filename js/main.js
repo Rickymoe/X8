@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, sideAt, turnAt, rideView } from './path.js';
-import { addSigns, addSideSigns, addStreetSign, addCafeSign } from './signs.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, MARK } from './path.js';
+import { addSigns, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
 
@@ -10,6 +10,7 @@ const canvas = document.querySelector('canvas');
 const scenes = [...document.querySelectorAll('.scene')];
 const infos = [...document.querySelectorAll('.info[data-sign]')];
 const services = [...document.querySelectorAll('.info[data-service]')];
+const offers = [...document.querySelectorAll('.info[data-back]')];
 const turnButton = document.querySelector('.turn');
 const backButton = document.querySelector('.back');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -36,7 +37,16 @@ function start() {
   const read = (el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent });
   const signs = addSigns(scene, infos.map(read));
   const sideSigns = addSideSigns(scene, services.map(read));
-  const streetSign = addStreetSign(scene, 'Tjenester');
+  const backSigns = addBackSigns(scene, offers.map(read));
+  const uturn = addUturnMark(scene);
+  const showBack = (back) => {
+    uturn.visible = !back;
+    sideSigns.forEach((sign) => { sign.visible = !back; });
+    backSigns.forEach((sign) => { sign.visible = back; });
+  };
+  showBack(false);
+  let spin = 0, last = null;
+  const roadMark = addRoadMark(scene, 'Tjenester');
   const tip = new THREE.Vector3();
   // Når man er inne i sidegaten: hvor man kom fra, og hvor langt svingen har kommet.
   let away = null;
@@ -59,15 +69,23 @@ function start() {
     shown = null;
     backButton.focus({ preventScroll: true });
   });
-  backButton.addEventListener('click', () => {
+  // Ut av sidegaten: tilbake til et sted på hovedgaten.
+  function leave(place) {
     film.classList.remove('is-side');
-    scrollTo({ top: away.scrollY, behavior: 'instant' });
+    scrollTo({ top: place(), behavior: 'instant' });
     away = null;
     backButton.hidden = true;
-    services.forEach((el) => el.classList.remove('is-on'));
+    [...services, ...offers].forEach((el) => el.classList.remove('is-on'));
+    showBack(false);
     shown = null;
+    yaw = yawGoal = 0;
     dirty = true;
-  });
+  }
+  backButton.addEventListener('click', () => { const y = away.scrollY; leave(() => y); });
+  const scrollAt = (z) => {
+    const q = scrollFor(z);
+    return film.offsetTop + (reversed ? 1 - q : q) * (film.offsetHeight - canvas.clientHeight);
+  };
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!away && shown < 0.32) return;
@@ -90,8 +108,12 @@ function start() {
     // Smal skjerm: skiltene rykker inn mot midten, så hele skiltet synes.
     const narrow = w / h < 0.8;
     signs.forEach((sign, k) => { sign.position.x = Math.sign(SIGNS[k].x) * (narrow ? 1.7 : Math.abs(SIGNS[k].x)); });
-    sideSigns.forEach((sign, k) => { sign.position.z = SIDE_SIGNS[k].z + (narrow ? (k % 2 ? 0.6 : -0.6) : 0); });
-    streetSign.position.x = narrow ? -2.4 : -3.2;
+    const middle = (SIDE_SIGNS[0].z + SIDE_SIGNS[1].z) / 2;
+    for (const [list, places] of [[sideSigns, SIDE_SIGNS], [backSigns, BACK_SIGNS]]) {
+      list.forEach((sign, k) => { sign.position.z = places[k].z - (narrow ? Math.sign(places[k].z - middle) * 0.6 : 0); });
+    }
+    roadMark.position.x = narrow ? -1.15 : MARK.x;
+    roadMark.scale.x = narrow ? 0.8 : 1;
     dirty = true;
   }
 
@@ -101,37 +123,59 @@ function start() {
     camera.lookAt(...aimed.look);
     bike.group.position.set(spot.x, 0, spot.z);
     bike.group.rotation.y = spot.heading;
-    bike.wheels.forEach((wheel) => { wheel.rotation.x = (spot.z + spot.x) / WHEEL_R; });
+    // Hjulene ruller etter avstanden, bakover når man scroller tilbake.
+    if (last) spin += ((spot.x - last.x) * Math.sin(spot.heading) + (spot.z - last.z) * Math.cos(spot.heading)) / WHEEL_R;
+    last = spot;
+    bike.wheels.forEach((wheel) => { wheel.rotation.x = spin; });
     lightLamps(scene, spot.z, spot.x, spot.heading);
     renderer.render(scene, camera);
   }
 
   const draw = (p) => paint({ x: bikeX(p), z: bikeZ(p), heading: 0 }, cameraAt(p));
 
-  // Legg knappen under gateskiltet mens krysset ligger foran.
+  // Knappen legges oppå merkingen i veien, så man trykker rett på den.
   function placeButton(p) {
-    const ahead = bikeZ(p) - streetSign.position.z;
-    const show = p >= 0.42 && ahead > 2 && ahead < 24;
-    turnButton.hidden = !show;
-    if (!show) return;
+    turnButton.hidden = !canTurn(p);
+    if (turnButton.hidden) return;
     camera.updateMatrixWorld();
-    tip.set(streetSign.position.x, 2, streetSign.position.z).project(camera);
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    turnButton.style.left = `${Math.max(120, Math.min(w - 120, (tip.x + 1) / 2 * w))}px`;
-    turnButton.style.top = `${Math.max(16, Math.min(h * 0.6, (1 - tip.y) / 2 * h))}px`;
+    const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => {
+      tip.set(roadMark.position.x + sx * MARK.width * roadMark.scale.x / 2, 0, MARK.z + sz * MARK.length / 2).project(camera);
+      return [(tip.x + 1) / 2 * w, (1 - tip.y) / 2 * h];
+    }));
+    // Minst stor nok til en finger, og alltid innenfor skjermen.
+    const span = (values, limit) => {
+      const low = Math.min(...values), high = Math.max(...values), size = Math.max(56, high - low);
+      return [Math.max(8, Math.min(limit - size - 8, (low + high - size) / 2)), size];
+    };
+    const [left, width] = span(corners.map((c) => c[0]), w), [top, height] = span(corners.map((c) => c[1]), h);
+    Object.assign(turnButton.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
   }
 
   function sideFrame() {
-    const t = calm.matches ? 1 : Math.min(1, (performance.now() - away.began) / 1600);
+    const since = (at) => (calm.matches ? 1 : Math.min(1, (performance.now() - at) / 1600));
+    const t = since(away.began);
     const goal = t < 1 ? 0 : directed(progress(scrollY, film.offsetTop, film.offsetHeight, canvas.clientHeight), reversed);
     const next = shown === null || calm.matches ? goal : shown + (goal - shown) * 0.14;
     yaw += (yawGoal - yaw) * 0.15;
     shown = next;
-    const spot = t < 1 ? turnAt(t, away.z0) : sideAt(next);
+    // Ved enden av returen svinger sykkelen selv ut på hovedgaten.
+    if (!away.leaving && goal > 0.997 && next > 0.99) {
+      away.leaving = performance.now();
+      backButton.hidden = true;
+    }
+    const out = away.leaving ? since(away.leaving) : 0;
+    const spot = out ? exitAt(out) : t < 1 ? turnAt(t, away.z0) : sideAt(next);
+    const back = out > 0 || returning(next);
+    showBack(back);
     paint(spot, rideView(spot));
     // Teksten til skiltet man nærmer seg, på smale skjermer og uten bevegelse.
-    const k = SIDE_SIGNS.findIndex((s) => spot.x - s.x > 2 && spot.x - s.x <= 9);
-    services.forEach((el, i) => el.classList.toggle('is-on', t === 1 && (calm.matches || camera.aspect < 0.8) && i === k));
+    const places = back ? BACK_SIGNS : SIDE_SIGNS, boxes = back ? offers : services;
+    const fx = -Math.sin(spot.heading);
+    const k = places.findIndex((s) => (s.x - spot.x) * fx > 2 && (s.x - spot.x) * fx <= 9);
+    const reading = t === 1 && !out && (calm.matches || camera.aspect < 0.8);
+    [services, offers].forEach((list) => list.forEach((el, i) => el.classList.toggle('is-on', reading && list === boxes && i === k)));
+    if (out === 1) leave(() => scrollAt(EXIT_Z));
   }
 
   function frame() {

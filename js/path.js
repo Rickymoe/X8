@@ -15,7 +15,17 @@ export const SIGNS = [[38.5, 2.3], [67.5, -2.3], [95.5, 2.3]].map(([d, x]) => ({
 // Krysset der Tjenester går ut til venstre.
 export const JUNCTION_Z = -57;
 export const SIDE_SIGNS = [-16, -23, -30, -37].map((x, i) => ({ x, z: JUNCTION_Z + (i % 2 ? -2.3 : 2.3) }));
-const SIDE_START = -8, SIDE_END = -33;
+// På vei tilbake byttes skiltene ut med to nye.
+export const BACK_SIGNS = [[-30, -2.3], [-18, 2.3]].map(([x, z]) => ({ x, z: JUNCTION_Z + z }));
+export const EXIT_Z = JUNCTION_Z - 8;
+// Veimerkingen man trykker på for å svinge.
+export const MARK = { x: -1.55, z: JUNCTION_Z + 7, width: 2.4, length: 6 };
+export const canTurn = (p) => p >= 0.42 && bikeZ(p) - MARK.z > 2 && bikeZ(p) - MARK.z < 18;
+// U-sving-tegnet i enden av sidegaten.
+export const UTURN = { x: -40.5, z: JUNCTION_Z, width: 2.6, length: 5 };
+const SIDE_START = -8, SIDE_END = -43, LANE = 1.2;
+// Andeler av scrollen i sidegaten: ut, U-sving, tilbake.
+const TURN_IN = 0.42, TURN_OUT = 0.66;
 
 const STEPS = 1400;
 const bump = (d, at, width, k) => k * Math.exp(-(((d - at) / width) ** 2));
@@ -86,19 +96,47 @@ export function cameraAt(p) {
 }
 
 // heading 0 er mot -z, π/2 er mot -x.
-export const sideAt = (u) => ({ x: mix(SIDE_START, SIDE_END, clamp(u)), z: JUNCTION_Z, heading: Math.PI / 2 });
+function sidePos(u) {
+  if (u < TURN_IN) {
+    const x = mix(SIDE_START, SIDE_END, u / TURN_IN);
+    return [x, JUNCTION_Z - LANE * smooth(-39, SIDE_END, x)];
+  }
+  if (u <= TURN_OUT) {
+    const a = Math.PI * (u - TURN_IN) / (TURN_OUT - TURN_IN);
+    return [SIDE_END - LANE * Math.sin(a), JUNCTION_Z - LANE * Math.cos(a)];
+  }
+  const x = mix(SIDE_END, SIDE_START, (u - TURN_OUT) / (1 - TURN_OUT));
+  return [x, JUNCTION_Z + LANE * (1 - smooth(SIDE_END, -35, x))];
+}
+export const returning = (u) => u > (TURN_IN + TURN_OUT) / 2;
+export function sideAt(u) {
+  const at = clamp(u), [x, z] = sidePos(at);
+  const [ax, az] = sidePos(Math.max(0, at - 1e-5)), [bx, bz] = sidePos(Math.min(1, at + 1e-5));
+  return { x, z, heading: Math.atan2(ax - bx, az - bz) };
+}
 
-// Myk sving (Bézier) fra stedet man trykket til starten av sidegaten.
-export function turnAt(t, z0) {
-  const points = [[0, z0], [0, JUNCTION_Z], [-2, JUNCTION_Z], [SIDE_START, JUNCTION_Z]];
+// Myk sving (Bézier) mellom to steder, med retningen lest av kurven.
+function curve(points, t) {
   const e = smooth(0, 1, t), f = 1 - e;
   const value = (k) => f ** 3 * points[0][k] + 3 * f * f * e * points[1][k] + 3 * f * e * e * points[2][k] + e ** 3 * points[3][k];
   const slope = (k) => 3 * f * f * (points[1][k] - points[0][k]) + 6 * f * e * (points[2][k] - points[1][k]) + 3 * e * e * (points[3][k] - points[2][k]);
-  const heading = t <= 0 ? 0 : t >= 1 ? Math.PI / 2 : Math.atan2(-slope(0), -slope(1));
+  const heading = Math.atan2(-slope(0), -slope(1));
   return { x: value(0), z: value(1), heading };
 }
+// Inn i sidegaten fra stedet man trykket, og til venstre ut igjen etter returen.
+export const turnAt = (t, z0) => curve([[0, z0], [0, JUNCTION_Z], [-2, JUNCTION_Z], [SIDE_START, JUNCTION_Z]], t);
+export const exitAt = (t) => curve([[SIDE_START, JUNCTION_Z], [-2, JUNCTION_Z], [0, JUNCTION_Z], [0, EXIT_Z]], t);
 
 export function rideView({ x, z, heading }) {
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
   return { pos: [x - fx * 1.6, 2.1, z - fz * 1.6], look: [x + fx * 5, 0.9, z + fz * 5] };
+}
+
+// Omvendt av warp: hvor langt man må scrolle for å stå ved z på hovedgaten.
+export function scrollFor(z) {
+  let lo = 0.42, hi = 0.86;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (bikeZ(mid) > z) lo = mid; else hi = mid; }
+  const i = Math.max(1, KNOTS.findIndex(([, p]) => p >= lo));
+  const [[q0, p0], [q1, p1]] = [KNOTS[i - 1], KNOTS[i]];
+  return mix(q0, q1, (lo - p0) / (p1 - p0));
 }

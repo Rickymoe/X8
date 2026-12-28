@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { END_Z, PARK_X, JUNCTION_Z } from './path.js';
+import { END_Z, PARK_X, JUNCTION_Z, MARK } from './path.js';
 import { makeBike } from './bike.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
@@ -97,7 +97,12 @@ export function makeWorld() {
   run(-1, mid + length / 2, JUNCTION_Z + 3);
   run(-1, JUNCTION_Z - 3, mid - length / 2);
   const stripes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.01, 1.6), std(0x8f8a7e), 49);
-  for (let i = 0; i < 49; i++) stripes.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-1.6, 0.006, 14 - i * 4));
+  for (let i = 0; i < 49; i++) {
+    const z = 14 - i * 4, place = new THREE.Matrix4().makeTranslation(-1.6, 0.006, z);
+    // Ingen stripe tvers gjennom veimerkingen.
+    if (Math.abs(z - MARK.z) < MARK.length / 2 + 1) place.scale(new THREE.Vector3(0, 0, 0));
+    stripes.setMatrixAt(i, place);
+  }
   scene.add(stripes);
 
   // Like deler samles og tegnes i ett kall per navn og farge.
