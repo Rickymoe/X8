@@ -58,3 +58,14 @@ canvas.is-faded { opacity: 0; }
 .logo { position: absolute; left: 16px; top: 16px; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 6px; color: var(--gold); font: italic 700 1.5rem Georgia, serif; cursor: pointer; text-shadow: 0 1px 6px #000; }
 .logo:focus-visible { outline: 3px solid var(--ice); outline-offset: 3px; }
 .is-static .logo { display: none; }
+
+.menu { position: absolute; left: 20px; top: 66px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.menu button { background: none; border: 0; padding: 6px 2px; color: var(--ice); font: 600 1.05rem system-ui, sans-serif; cursor: pointer; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+.menu button:hover { color: var(--gold); }
+.menu button:focus-visible { outline: 3px solid var(--ice); outline-offset: 3px; }
+.is-static .menu { display: none; }
+/* Mørk bakgrunn, så menyen kan leses også mot lykter og lyse vinduer. */
+.logo, .menu button { background: rgba(8, 12, 24, .6); border-radius: 8px; }
+.logo { padding: 6px 12px; }
+.menu { left: 16px; top: 72px; gap: 4px; }
+.menu button { padding: 6px 12px; }

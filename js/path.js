@@ -151,15 +151,28 @@ export const AFTER_UTURN = 0.7;
 export const canUturn = (u) => u < TURN_IN && sideAt(u).x - UTURN.x > 2 && sideAt(u).x - UTURN.x < 20;
 export const junctionAhead = (u) => returning(u) && sideAt(u).x > -24;
 
-// Flyturen til start: kamera og sykkel løftes over takene og lander ved parkeringen.
-export function flight(t, from) {
-  const e = smooth(0, 1, t), end = cameraAt(0);
-  const up = Math.sin(Math.PI * e) * Math.min(14, 3 + Math.hypot(from.bike.x, from.bike.z) * 0.12);
+// Stedene menyen og logoen flyr til: kamera og sykkel.
+export function destination(name) {
+  if (name === 'tjenester') {
+    const bike = sideAt(0);
+    return { ...rideView(bike), bike };
+  }
+  const p = name === 'om' ? signP(0) : 0;
+  return { ...cameraAt(p), bike: { x: bikeX(p), z: bikeZ(p), heading: 0 } };
+}
+
+// Flyturen: kamera og sykkel løftes over takene og lander på målet.
+export function flight(t, from, to = destination('start')) {
+  const e = smooth(0, 1, t);
+  const far = Math.hypot(to.bike.x - from.bike.x, to.bike.z - from.bike.z);
+  // Roten gjør at man stiger raskt og er over takene tidlig.
+  const up = Math.sqrt(Math.max(0, Math.sin(Math.PI * e))) * Math.min(14, 9 + far * 0.05);
   const raise = ([x, y, z], by) => [x, y + by, z];
-  const turnBack = Math.atan2(Math.sin(from.bike.heading), Math.cos(from.bike.heading));
+  const d = to.bike.heading - from.bike.heading;
+  const turn = Math.atan2(Math.sin(d), Math.cos(d));
   return {
-    pos: raise(mix3(from.pos, end.pos, e), up),
-    look: raise(mix3(from.look, end.look, e), up * 0.7),
-    bike: { x: mix(from.bike.x, 0, e), y: up * 0.8, z: mix(from.bike.z, 0, e), heading: turnBack * (1 - e) },
+    pos: raise(mix3(from.pos, to.pos, e), up),
+    look: raise(mix3(from.look, to.look, e), up * 0.7),
+    bike: { x: mix(from.bike.x, to.bike.x, e), y: up * 0.8, z: mix(from.bike.z, to.bike.z, e), heading: from.bike.heading + turn * e },
   };
 }

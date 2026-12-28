@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight } from './path.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
 import { addSigns, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
@@ -136,28 +136,39 @@ function start() {
     return film.offsetTop + (reversed ? 1 - q : q) * (film.offsetHeight - canvas.clientHeight);
   };
 
-  logo.addEventListener('click', () => {
-    if (flying || (!away && shown < 0.02)) return;
+  // Fly til start, Om oss eller Tjenester.
+  function fly(name) {
+    if (flying || !seen) return;
     const from = seen;
     stopRide();
     canvas.classList.remove('is-faded');
     if (away) leave(startOfFilm);
-    else scrollTo({ top: startOfFilm(), behavior: 'instant' });
+    if (name === 'tjenester') {
+      // Rett inn i sidegaten. «Tilbake til krysset» fører til rett før svingen.
+      away = { scrollY: scrollAt(MARK.z + 8), z0: MARK.z + 8, began: -Infinity };
+      film.classList.add('is-side');
+    }
+    const y = name === 'om' ? scrollAt(-SIGNS[0].d) : startOfFilm();
+    scrollTo({ top: y, behavior: 'instant' });
     release();
     yaw = 0;
     shown = null;
     dirty = true;
     if (calm.matches) return;
-    flying = { from, began: performance.now() };
-    turnButton.hidden = true;
+    flying = { from, to: destination(name), began: performance.now() };
+    turnButton.hidden = backButton.hidden = true;
     roadMark.visible = false;
+    showBack(false);
+    uturn.visible = false;
     [...scenes, ...infos].forEach((el) => el.classList.remove('is-on'));
     caption = reading = undefined;
-  });
+  }
+  logo.addEventListener('click', () => { if (away || shown >= 0.02) fly('start'); });
+  for (const item of document.querySelectorAll('.menu button')) item.addEventListener('click', () => fly(item.dataset.go));
 
   function flyFrame() {
     const t = Math.min(1, (performance.now() - flying.began) / 2600);
-    const { pos, look, bike: at } = flight(t, flying.from);
+    const { pos, look, bike: at } = flight(t, flying.from, flying.to);
     camera.position.set(...pos);
     camera.lookAt(...look);
     bike.group.position.set(at.x, at.y, at.z);
@@ -167,6 +178,7 @@ function start() {
     if (t === 1) {
       flying = null;
       last = null;
+      backButton.hidden = !away;
       dirty = true;
     }
   }
