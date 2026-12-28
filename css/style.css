@@ -1,16 +1,19 @@
 :root { color-scheme: dark; --gold: #BD8B3B; --ice: #d2e1eb; --bg: #1b2440; }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--bg); color: var(--ice); font: 17px/1.55 system-ui, sans-serif; }
-.film { height: 900svh; }
+.film { height: 1200svh; }
 .stage { position: sticky; top: 0; height: 100lvh; overflow: hidden; }
-canvas { display: block; width: 100%; height: 100%; }
-.scene {
+canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.scene, .info {
   position: absolute; left: clamp(16px, 5vw, 64px); right: 16px; bottom: calc(100lvh - 100svh + clamp(20px, 7vh, 64px));
   max-width: 27rem; padding: 18px 22px; border-left: 2px solid var(--gold);
   background: rgba(8, 12, 24, .62); opacity: 0; transform: translateY(12px);
   transition: opacity .4s, transform .4s; pointer-events: none;
 }
-.scene.is-on { opacity: 1; transform: none; }
+.scene.is-on, .info.is-on { opacity: 1; transform: none; }
+/* Skiltene står i 3D-bildet; teksten her leses av skjermlesere. */
+.info:not(.is-on) { clip-path: inset(50%); }
 h1, h2 { font-weight: 700; line-height: 1.15; margin-bottom: 6px; }
 h1 { font-size: clamp(2.4rem, 8vw, 4.2rem); color: var(--gold); }
 h2 { font-size: clamp(1.4rem, 4vw, 2rem); }
@@ -20,7 +23,8 @@ h2 { font-size: clamp(1.4rem, 4vw, 2rem); }
 .is-static .film { height: auto; }
 .is-static .stage { position: static; height: auto; padding: 48px 0; }
 .is-static canvas, .is-static .hint { display: none; }
-.is-static .scene { position: static; opacity: 1; transform: none; margin: 0 auto 24px; }
+.is-static .info { clip-path: none; }
+.is-static .scene, .is-static .info { position: static; opacity: 1; transform: none; margin: 0 auto 24px; }
 @media (prefers-reduced-motion: reduce) { .scene { transition: none; transform: none; } }
 
 /* Liggende telefon: smal tekstboks, så sykkelen synes. */
@@ -30,3 +34,4 @@ h2 { font-size: clamp(1.4rem, 4vw, 2rem); }
   h2 { font-size: 1.2rem; }
   .hint { margin-top: 4px; }
 }
+h3 { font-size: 1.3rem; margin-bottom: 4px; color: var(--gold); }

@@ -39,3 +39,12 @@ Farger, husformer, tekster, lengden på scrollen og farten.
 
 ## Ikke avklart
 Navn på kaféen og tittel på siden. Plassholdere brukes til Ricky bestemmer.
+
+## Tillegg: skilt og hodedreining (godkjent av Ricky)
+Tre skilt med midlertidig tekst, annenhver side. Blikket dreier mot skiltet og
+farten senkes mens man leser. Man kan i tillegg dra sidelengs for å se seg om
+(±60°), og blikket går tilbake når man slipper. Samme tekst finnes som vanlig
+HTML for skjermlesere og uten 3D. Redusert bevegelse viser skiltene som stillbilder.
+
+Valg: bare automatisk (enklest, ingen frihet), bare dra (mange oppdager det
+ikke), eller begge (valgt).
