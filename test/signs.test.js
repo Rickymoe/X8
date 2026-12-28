@@ -7,11 +7,14 @@ const yaw = (c) => Math.atan2(c.look[0] - c.pos[0], c.pos[2] - c.look[2]) * 180 
 test('tre skilt, annenhver side', () => {
   assert.deepEqual(SIGNS.map((s) => Math.sign(s.x)), [1, -1, 1]);
 });
-test('blikket vender mot hvert skilt', () => {
+test('blikket holdes rett frem hele turen', () => {
+  for (let i = 0; i <= 1000; i++) assert.equal(yaw(cameraAt(0.42 + 0.44 * i / 1000)), 0);
+});
+test('skiltet er i synsfeltet uten å snu hodet', () => {
   SIGNS.forEach((s, i) => {
     const c = cameraAt(signP(i));
-    const want = Math.atan2(s.x - c.pos[0], c.pos[2] - s.z) * 180 / Math.PI;
-    assert.ok(Math.abs(yaw(c) - want) < 1, `skilt ${i}`);
+    const angle = Math.atan2(Math.abs(s.x) + 1.2, c.pos[2] - s.z) * 180 / Math.PI;
+    assert.ok(angle < 25, `skilt ${i}: ${angle}`);
     assert.equal(signAt(signP(i)), i);
   });
   assert.equal(signAt(0.2), -1);
@@ -19,14 +22,6 @@ test('blikket vender mot hvert skilt', () => {
 test('farten senkes ved skiltet', () => {
   const speed = (p) => Math.abs(bikeZ(p + 0.001) - bikeZ(p - 0.001));
   assert.ok(speed(signP(1)) < speed((signP(0) + signP(1)) / 2) / 4);
-});
-test('hodet snur rolig', () => {
-  let last = yaw(cameraAt(0.42));
-  for (let i = 1; i <= 2000; i++) {
-    const now = yaw(cameraAt(0.42 + 0.44 * i / 2000));
-    assert.ok(Math.abs(now - last) < 1);
-    last = now;
-  }
 });
 test('scrollen går jevnt fra 0 til 1 og gir turen mest plass', () => {
   assert.equal(warp(0), 0);

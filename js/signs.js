@@ -12,16 +12,16 @@ function face(title, body) {
   g.fillStyle = '#8a6328';
   g.fillRect(0, 0, 780, 18);
   g.fillStyle = '#1b2440';
-  g.font = '700 88px system-ui, sans-serif';
+  g.font = '700 96px system-ui, sans-serif';
   g.fillText(title, 48, 130);
-  g.font = '56px system-ui, sans-serif';
-  let line = '', y = 240;
+  g.font = '68px system-ui, sans-serif';
+  let line = '', y = 250;
   for (const word of body.split(' ')) {
     const next = line ? `${line} ${word}` : word;
     if (line && g.measureText(next).width > 690) {
       g.fillText(line, 48, y);
       line = word;
-      y += 72;
+      y += 86;
     } else line = next;
   }
   g.fillText(line, 48, y);
@@ -33,21 +33,21 @@ function face(title, body) {
 
 export function addSigns(scene, texts) {
   const iron = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8 });
-  SIGNS.forEach(({ x, z, d }, i) => {
+  return SIGNS.map(({ x, z }, i) => {
     const sign = new THREE.Group();
     sign.position.set(x, 0, z);
-    sign.rotation.y = Math.atan2(-x, 0.35 - d - z);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.7),
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.57),
       new THREE.MeshBasicMaterial({ map: face(texts[i].title, texts[i].body), fog: false }));
     board.position.set(0, 1.75, 0.04);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.8, 0.06), iron);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.67, 0.06), iron);
     back.position.y = 1.75;
     sign.add(back, board);
-    for (const side of [-1, 1]) {
+    for (const side of [-0.9, 0.9]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), iron);
       post.position.set(side, 0.45, 0);
       sign.add(post);
     }
     scene.add(sign);
+    return sign;
   });
 }

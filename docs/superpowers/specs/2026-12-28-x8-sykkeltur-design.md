@@ -48,3 +48,5 @@ HTML for skjermlesere og uten 3D. Redusert bevegelse viser skiltene som stillbil
 
 Valg: bare automatisk (enklest, ingen frihet), bare dra (mange oppdager det
 ikke), eller begge (valgt).
+
+Endret 2026-12-28: Ricky syntes den tvungne hodedreiningen ble irriterende. Blikket er nå rett frem, skiltene står ved veikanten og vender mot syklisten, og man drar selv for å se seg om. På smale skjermer vises skiltteksten også i en boks.

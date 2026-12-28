@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn } from './path.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, SIGNS } from './path.js';
 import { addSigns } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
@@ -19,7 +19,7 @@ function start() {
   const scene = makeWorld();
   const bike = makeBike();
   scene.add(bike.group);
-  addSigns(scene, infos.map((el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent })));
+  const signs = addSigns(scene, infos.map((el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent })));
   const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 160);
   let shown = null, dirty = true, caption, reading;
   let grab = null, yawGoal = 0, yaw = 0;
@@ -45,6 +45,8 @@ function start() {
     camera.aspect = w / h;
     camera.fov = fovFor(w / h);
     camera.updateProjectionMatrix();
+    // Smal skjerm: skiltene rykker inn mot midten, så hele skiltet synes.
+    signs.forEach((sign, k) => { sign.position.x = Math.sign(SIGNS[k].x) * (w / h < 0.8 ? 1.5 : Math.abs(SIGNS[k].x)); });
     dirty = true;
   }
 
@@ -69,7 +71,8 @@ function start() {
       caption = i;
       reading = sign;
       scenes.forEach((el, k) => el.classList.toggle('is-on', k === i));
-      infos.forEach((el, k) => el.classList.toggle('is-on', calm.matches && k === sign));
+      // På smale skjermer blir skiltet lite, så teksten vises også i en boks.
+      infos.forEach((el, k) => el.classList.toggle('is-on', (calm.matches || camera.aspect < 0.8) && k === sign));
     }
     let next;
     if (calm.matches) next = sign < 0 ? STILLS[i] : signP(sign);

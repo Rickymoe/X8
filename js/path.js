@@ -9,7 +9,7 @@ export const END_Z = -140;
 
 export const progress = (scrollY, top, height, viewport) => clamp((scrollY - top) / (height - viewport || 1));
 // Skiltene: d er hvor langt sykkelen har kommet når man leser, x er siden av gaten.
-export const SIGNS = [[38.5, 3.9], [67.5, -3.9], [95.5, 3.9]].map(([d, x]) => ({ d, x, z: -(d + 4.5) }));
+export const SIGNS = [[38.5, 2.1], [67.5, -2.1], [95.5, 2.1]].map(([d, x]) => ({ d, x, z: -(d + 8) }));
 
 // Scrollen fordeles tettere der det går sakte: ved skiltene, i starten og i slutten.
 const STEPS = 1400;
@@ -63,19 +63,6 @@ function orbit(t) {
 }
 const saddle = (x, z) => ({ pos: [x, 1.55, z + 0.35], look: [x, 0.6, z - 4] });
 
-// Hodet dreier mot skiltet man nærmer seg.
-function toSigns(seat, d) {
-  let yaw = 0, up = 0;
-  for (const sign of SIGNS) {
-    const w = gaze(d, sign);
-    yaw += w * Math.atan2(sign.x, 4.85) * 180 / Math.PI;
-    up += w;
-  }
-  const view = turn(seat, yaw);
-  view.look[1] = mix(view.look[1], 1.68, Math.min(1, up));
-  return view;
-}
-
 export function cameraAt(p) {
   if (p < 0.32) return orbit(smooth(0.12, 0.32, p));
   if (p < 0.42) {
@@ -83,7 +70,7 @@ export function cameraAt(p) {
     return { pos: mix3(from.pos, to.pos, t), look: mix3(from.look, to.look, t) };
   }
   const seat = saddle(bikeX(p), bikeZ(p));
-  if (p <= 0.86) return toSigns(seat, -bikeZ(p));
+  if (p <= 0.86) return seat;
   const t = smooth(0.86, 0.99, p);
   return { pos: mix3(seat.pos, [-0.6, 1.8, END_Z + 7], t), look: mix3(seat.look, [4.4, 1.1, END_Z - 2.5], t) };
 }
