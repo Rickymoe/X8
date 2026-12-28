@@ -16,7 +16,7 @@ export const SIGNS = [[38.5, 2.3], [67.5, -2.3], [95.5, 2.3]].map(([d, x]) => ({
 export const JUNCTION_Z = -57;
 export const SIDE_SIGNS = [-16, -23, -30, -37].map((x, i) => ({ x, z: JUNCTION_Z + (i % 2 ? -2.3 : 2.3) }));
 // På vei tilbake byttes skiltene ut med to nye.
-export const BACK_SIGNS = [[-30, -2.3], [-18, 2.3]].map(([x, z]) => ({ x, z: JUNCTION_Z + z }));
+export const BACK_SIGNS = [[-30, -2.3], [-21.5, 2.3]].map(([x, z]) => ({ x, z: JUNCTION_Z + z }));
 export const EXIT_Z = JUNCTION_Z - 8;
 // Veimerkingen man trykker på for å svinge.
 export const MARK = { x: -1.55, z: JUNCTION_Z + 7, width: 2.4, length: 6 };
@@ -28,6 +28,8 @@ export const ARROWS = {
   kafe: { x: -2, z: JUNCTION_Z - 1.5, width: 2.2, length: 6 },
   start: { x: -2, z: JUNCTION_Z + 1.5, width: 2.2, length: 6 },
 };
+// Tilbygget med Kaffe malt på gavlen, på venstre fortau.
+export const GABLE = { x: -16, z: JUNCTION_Z + 3.95, width: 3, height: 4.4 };
 const SIDE_START = -8, SIDE_END = -43, LANE = 1.2;
 // Andeler av scrollen i sidegaten: ut, U-sving, tilbake.
 const TURN_IN = 0.42, TURN_OUT = 0.66;

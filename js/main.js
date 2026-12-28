@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
-import { addSigns, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
+import { addSigns, paintGable, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
 
@@ -40,6 +40,7 @@ function start() {
   const read = (el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent });
   const signs = addSigns(scene, infos.map(read));
   const sideSigns = addSideSigns(scene, services.map(read));
+  paintGable(scene, read(services[0]));
   const backSigns = addBackSigns(scene, offers.map(read));
   const uturn = addUturnMark(scene);
   const arrows = addArrows(scene);
@@ -205,7 +206,7 @@ function start() {
     const narrow = w / h < 0.8;
     signs.forEach((sign, k) => { sign.position.x = Math.sign(SIGNS[k].x) * (narrow ? 1.7 : Math.abs(SIGNS[k].x)); });
     const middle = (SIDE_SIGNS[0].z + SIDE_SIGNS[1].z) / 2;
-    for (const [list, places] of [[sideSigns, SIDE_SIGNS], [backSigns, BACK_SIGNS]]) {
+    for (const [list, places] of [[sideSigns, SIDE_SIGNS.slice(1)], [backSigns, BACK_SIGNS]]) {
       list.forEach((sign, k) => { sign.position.z = places[k].z - (narrow ? Math.sign(places[k].z - middle) * 0.6 : 0); });
     }
     roadMark.position.x = narrow ? -1.15 : MARK.x;

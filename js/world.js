@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { END_Z, PARK_X, JUNCTION_Z, MARK } from './path.js';
+import { END_Z, PARK_X, JUNCTION_Z, MARK, GABLE } from './path.js';
 import { makeBike } from './bike.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
@@ -261,7 +261,7 @@ export function makeWorld() {
     box(scene, 44.5, 0.12, 2.5, -27.75, -0.031, JUNCTION_Z + 4.25 * s, paving);
     box(scene, 44.5, 0.14, 0.14, -27.75, -0.021, JUNCTION_Z + 3.05 * s, kerb);
   }
-  for (const [x, s] of [[-11, 1], [-25, -1], [-39, 1]]) {
+  for (const [x, s] of [[-11, -1], [-27, 1], [-39, -1]]) {
     const z = JUNCTION_Z + 3.6 * s;
     box(scene, 0.12, 3.4, 0.12, x, 1.7, z, iron);
     box(scene, 0.06, 0.06, 0.7, x, 3.4, JUNCTION_Z + 3.3 * s, iron);
@@ -276,11 +276,50 @@ export function makeWorld() {
     lamps.push(new THREE.Vector3(x, 3.1, JUNCTION_Z + 3 * s));
   }
 
+  const wood = std(0x5a3a22), trim = std(0xd9c7a0), brass = new THREE.MeshStandardMaterial({ color: 0xbd8b3b, roughness: 0.3, metalness: 0.7 });
+
+  // Tilbygg der gavlen vender mot den som kommer. Teksten males på i signs.js.
+  const gable = new THREE.Group();
+  gable.name = 'gavl';
+  gable.position.set(GABLE.x, 0, GABLE.z);
+  const { width: gw, height: gh } = GABLE;
+  const wine = new THREE.MeshStandardMaterial({ color: 0x6b332b, roughness: 0.9, map: pattern(96, 64, brick, gw / 1.3, gh / 0.45) });
+  box(gable, 3, gh, gw, -1.5, gh / 2, 0, wine);
+  const peak = new THREE.Shape([new THREE.Vector2(-gw / 2 - 0.15, 0), new THREE.Vector2(gw / 2 + 0.15, 0), new THREE.Vector2(0, 0.9)]);
+  const top = new THREE.Mesh(new THREE.ExtrudeGeometry(peak, { depth: 3.1, bevelEnabled: false }), roof);
+  top.rotation.y = Math.PI / 2;
+  top.position.set(-3.05, gh, 0);
+  gable.add(top);
+  // Plassen teksten males på.
+  const spot = new THREE.Object3D();
+  spot.name = 'veggplass';
+  spot.position.set(0.02, 2.95, 0);
+  gable.add(spot);
+  const pane = box(gable, 0.04, 0.95, 2.1, 0.01, 0.95, 0, flat(0xc98a4a));
+  pane.name = 'vindu';
+  box(gable, 0.22, 0.07, 2.3, 0.08, 0.45, 0, trim);
+  box(gable, 0.08, 0.07, 2.3, 0.04, 1.46, 0, trim);
+  for (const z of [-1.08, 0, 1.08]) box(gable, 0.08, 1, 0.06, 0.04, 0.95, z, wood);
+  for (const [z, material] of [[-0.75, brass], [-0.35, iron], [0.4, brass], [0.75, trim]]) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.36, 12), material);
+    pot.name = 'kanne';
+    pot.position.set(0.1, 0.67, z);
+    gable.add(pot);
+    box(gable, 0.05, 0.05, 0.16, 0.1, 0.8, z + 0.15, material);
+  }
+  // Lampe over teksten.
+  box(gable, 0.35, 0.04, 0.04, 0.17, 4.25, 0, iron);
+  box(gable, 0.14, 0.1, 0.6, 0.36, 4.2, 0, flat(0xffe2a8));
+  const shine = new THREE.Sprite(new THREE.SpriteMaterial(soft(0.5)));
+  shine.position.set(0.45, 4.15, 0);
+  shine.scale.set(1.4, 0.8, 1);
+  gable.add(shine);
+  scene.add(gable);
+
   // Kaféen: fasaden vender mot gaten (-x), med et grunt rom bak vinduene.
   const cafe = new THREE.Group();
   cafe.name = 'kafé';
   const bricks = (w, h) => new THREE.MeshStandardMaterial({ color: 0x3d6258, roughness: 0.85, map: pattern(96, 64, brick, w / 1.3, h / 0.45) });
-  const wood = std(0x5a3a22), trim = std(0xd9c7a0), brass = new THREE.MeshStandardMaterial({ color: 0xbd8b3b, roughness: 0.3, metalness: 0.7 });
   const at = (z) => CAFE_Z + z;
   box(cafe, 4.1, 4.4, 10, 8.55, 2.2, CAFE_Z, bricks(10, 4.4));
   box(cafe, 0.3, 2.1, 10, 5.65, 3.35, CAFE_Z, bricks(10, 2.1));
