@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, SIGNS } from './path.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS } from './path.js';
 import { addSigns, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
@@ -11,8 +11,13 @@ const scenes = [...document.querySelectorAll('.scene')];
 const infos = [...document.querySelectorAll('.info')];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
+const reversed = matchMedia('(pointer: coarse)').matches;
 
-const fallback = () => root.classList.add('is-static');
+const fallback = () => {
+  root.classList.add('is-static');
+  root.classList.remove('is-reversed');
+  scrollTo(0, 0);
+};
 
 function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -30,7 +35,7 @@ function start() {
   let shown = null, dirty = true, caption, reading;
   let grab = null, yawGoal = 0, yaw = 0;
 
-  const target = () => warp(progress(scrollY, film.offsetTop, film.offsetHeight, canvas.clientHeight));
+  const target = () => warp(directed(progress(scrollY, film.offsetTop, film.offsetHeight, canvas.clientHeight), reversed));
 
   const release = () => { grab = null; yawGoal = 0; };
   canvas.addEventListener('pointerdown', (e) => {
@@ -96,6 +101,17 @@ function start() {
   addEventListener('resize', resize);
   canvas.addEventListener('webglcontextlost', fallback);
   resize();
+  if (reversed) {
+    // Turen begynner nederst på siden, så fingeren kan dras nedover.
+    root.classList.add('is-reversed');
+    document.querySelector('.hint').textContent = 'Dra fingeren nedover for å sykle. Dra sidelengs for å se deg om.';
+    const toStart = () => {
+      if (scrollY === 0) scrollTo({ top: film.offsetTop + film.offsetHeight - canvas.clientHeight, behavior: 'instant' });
+    };
+    toStart();
+    // Nettleseren kan gjenopprette posisjonen øverst etter at siden er lastet.
+    addEventListener('load', () => setTimeout(toStart, 60));
+  }
   frame();
 }
 

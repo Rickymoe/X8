@@ -46,6 +46,9 @@ export function warp(q) {
   return mix(p0, p1, clamp((q - q0) / (q1 - q0)));
 }
 
+// På berøringsskjerm drar man veien mot seg: fingeren nedover er fremover.
+export const directed = (scrolled, reversed) => (reversed ? 1 - scrolled : scrolled);
+
 // Drar man mot venstre, ser man mot høyre (positiv vinkel).
 export const dragYaw = (dx, width) => Math.max(-60, Math.min(60, -dx / width * 150)) + 0;
 export function turn({ pos, look }, degrees) {

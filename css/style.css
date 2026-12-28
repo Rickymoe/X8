@@ -5,6 +5,8 @@ body { background: var(--bg); color: var(--ice); font: 17px/1.55 system-ui, sans
 .stage { position: sticky; top: 0; height: 100lvh; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
 canvas:active { cursor: grabbing; }
+/* Ellers laster et drag nedover i enden siden på nytt. */
+.is-reversed, .is-reversed body { overscroll-behavior-y: contain; }
 .scene, .info {
   position: absolute; left: clamp(16px, 5vw, 64px); right: 16px; bottom: calc(100lvh - 100svh + clamp(20px, 7vh, 64px));
   max-width: 27rem; padding: 18px 22px; border-left: 2px solid var(--gold);
