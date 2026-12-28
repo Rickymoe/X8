@@ -9,7 +9,7 @@ export const END_Z = -140;
 
 export const progress = (scrollY, top, height, viewport) => clamp((scrollY - top) / (height - viewport || 1));
 // Skiltene: d er hvor langt sykkelen har kommet når man leser, x er siden av gaten.
-export const SIGNS = [[38.5, 2.1], [67.5, -2.1], [95.5, 2.1]].map(([d, x]) => ({ d, x, z: -(d + 8) }));
+export const SIGNS = [[38.5, 2.3], [67.5, -2.3], [95.5, 2.3]].map(([d, x]) => ({ d, x, z: -(d + 8) }));
 
 // Scrollen fordeles tettere der det går sakte: ved skiltene, i starten og i slutten.
 const STEPS = 1400;
@@ -55,16 +55,16 @@ export function turn({ pos, look }, degrees) {
   const a = degrees * Math.PI / 180, dx = look[0] - pos[0], dz = look[2] - pos[2];
   return { pos, look: [pos[0] + dx * Math.cos(a) - dz * Math.sin(a), look[1], pos[2] + dx * Math.sin(a) + dz * Math.cos(a)] };
 }
-export const fovFor = (aspect) => Math.max(45, Math.min(72, 2 * Math.atan(0.33 / aspect) * 180 / Math.PI));
+export const fovFor = (aspect) => Math.max(58, Math.min(82, 2 * Math.atan(0.4 / aspect) * 180 / Math.PI));
 export const captionAt = (p) => [0.12, 0.32, 0.42, 0.86].filter((limit) => p >= limit).length;
 
 // Bane rundt den parkerte sykkelen: vinkel 0 er rett bak.
 function orbit(t) {
   const a = mix(-140, 0, t) * Math.PI / 180;
-  const r = mix(4.2, 2.4, t);
-  return { pos: [Math.sin(a) * r, mix(1.15, 2.05, t), Math.cos(a) * r], look: [0, mix(0.5, 0.75, t), 0] };
+  const r = mix(4.8, 2.9, t);
+  return { pos: [Math.sin(a) * r, mix(1.3, 2.3, t), Math.cos(a) * r], look: [0, mix(0.5, 0.75, t), 0] };
 }
-const saddle = (x, z) => ({ pos: [x, 1.55, z + 0.35], look: [x, 0.6, z - 4] });
+const saddle = (x, z) => ({ pos: [x, 2.1, z + 1.6], look: [x, 0.9, z - 5] });
 
 export function cameraAt(p) {
   // Rask fra start og myk inn mot slutten, så første hakk merkes.

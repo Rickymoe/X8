@@ -57,7 +57,7 @@ function start() {
     camera.fov = fovFor(w / h);
     camera.updateProjectionMatrix();
     // Smal skjerm: skiltene rykker inn mot midten, så hele skiltet synes.
-    signs.forEach((sign, k) => { sign.position.x = Math.sign(SIGNS[k].x) * (w / h < 0.8 ? 1.5 : Math.abs(SIGNS[k].x)); });
+    signs.forEach((sign, k) => { sign.position.x = Math.sign(SIGNS[k].x) * (w / h < 0.8 ? 1.7 : Math.abs(SIGNS[k].x)); });
     dirty = true;
   }
 

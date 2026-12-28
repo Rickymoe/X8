@@ -21,9 +21,10 @@ test('ingen hopp, og kameraet holder seg i gaten', () => {
     a = b;
   }
 });
-test('i setet under turen', () => {
+test('litt bak og over setet under turen, med videre utsnitt', () => {
   const c = cameraAt(0.6);
-  assert.ok(Math.abs(c.pos[1] - 1.55) < 0.05 && c.look[2] < c.pos[2]);
+  assert.ok(Math.abs(c.pos[1] - 2.1) < 0.05 && c.pos[2] - bikeZ(0.6) >= 1.5 && c.look[2] < c.pos[2]);
+  assert.ok(fovFor(1.78) >= 55);
 });
 test('stående skjerm får videre utsnitt', () => {
   assert.ok(fovFor(0.46) > fovFor(1.78));

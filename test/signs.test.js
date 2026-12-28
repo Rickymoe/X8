@@ -13,7 +13,7 @@ test('blikket holdes rett frem hele turen', () => {
 test('skiltet er i synsfeltet uten å snu hodet', () => {
   SIGNS.forEach((s, i) => {
     const c = cameraAt(signP(i));
-    const angle = Math.atan2(Math.abs(s.x) + 1.2, c.pos[2] - s.z) * 180 / Math.PI;
+    const angle = Math.atan2(Math.abs(s.x) + 1.5, c.pos[2] - s.z) * 180 / Math.PI;
     assert.ok(angle < 25, `skilt ${i}: ${angle}`);
     assert.equal(signAt(signP(i)), i);
   });

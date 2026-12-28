@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { END_Z, PARK_X } from './path.js';
+import { makeBike } from './bike.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
 const SKY = 0x1b2440;
@@ -91,10 +92,31 @@ export function makeWorld() {
     box(scene, 2.5, 0.12, length, 4.25 * s, -0.03, mid, std(0x4a4640));
     box(scene, 0.14, 0.14, length, 3.05 * s, -0.02, mid, std(0x77716a));
   }
-  for (let z = 14; z > -180; z -= 4) box(scene, 0.1, 0.01, 1.6, -1.6, 0.006, z, std(0x8f8a7e));
+  const stripes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.01, 1.6), std(0x8f8a7e), 49);
+  for (let i = 0; i < 49; i++) stripes.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-1.6, 0.006, 14 - i * 4));
+  scene.add(stripes);
 
-  const walls = [0x7a3b32, 0xb9b0a0, 0x3f5568, 0x8a6a3a, 0x4d5a45, 0x9a8f86].map(std);
-  const roof = std(0x232329), windows = [[], []];
+  // Like deler samles og tegnes i ett kall per navn og farge.
+  const bits = new Map();
+  const put = (name, material, w, h, d, x, y, z) => {
+    const key = name + material.uuid;
+    if (!bits.has(key)) bits.set(key, { name, material, list: [] });
+    bits.get(key).list.push([w, h, d, x, y, z]);
+  };
+
+  const plaster = pattern(64, 64, (x, y) => Math.round(215 + noise(x, y, 8, 64) * 30 + (hash(x, y) - 0.5) * 20), 1, 1);
+  const stone = pattern(96, 64, brick, 1, 1);
+  const boards = pattern(64, 64, (x) => (x % 16 < 2 ? 130 : 215 + (Math.floor(x / 16) % 2) * 30), 1, 1);
+  // [farge, mønster, bredde og høyde på én flis]
+  const facades = [[0x8a453a, stone, 1.3, 0.45], [0xc4bba9, plaster, 2, 2], [0x49647a, boards, 1, 2],
+    [0x9a7743, plaster, 2, 2], [0x56654f, boards, 1, 2], [0xa89c92, stone, 1.3, 0.45]]
+    .map(([color, map, tw, th]) => ({ material: new THREE.MeshStandardMaterial({ color, map, roughness: 0.9 }), tw, th }));
+
+  const roof = std(0x232329), frame = std(0xb9ae98), metal = std(0x3a3f47), stoneStep = std(0x6d675f);
+  const doors = [0x4a2f1e, 0x2f4a44, 0x6a2a26, 0x23324a].map(std);
+  const lit = [0xffc878, 0xe89a55, 0xf4dcae].map(flat), dark = flat(0x1d2634), curtain = flat(0x9a5a3c);
+  const lampGlass = flat(0xffe2a8), soil = std(0x5a3a22), leaf = std(0x2f5a34), bloom = [0xc0453a, 0xd9a13b, 0xd8d2c4].map(flat);
+
   for (const s of [-1, 1]) {
     let z = 16;
     while (z > -185) {
@@ -102,30 +124,83 @@ export function makeWorld() {
       z -= d + 0.3 + rnd() * 1.2;
       // Plass til kaféen på høyre side.
       if (s === 1 && centre > CAFE_Z - 9 && centre < CAFE_Z + 9) continue;
-      const x = s * (5.5 + depth / 2);
-      box(scene, depth, h, d, x, h / 2, centre, pick(walls));
+      const x = s * (5.5 + depth / 2), face = pick(facades);
+      // Flisene får samme størrelse på alle hus: skaler UV etter veggens mål.
+      const shell = new THREE.BoxGeometry(depth, h, d), uv = shell.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (i < 8 ? d : depth) / face.tw, uv.getY(i) * h / face.th);
+      const wall = new THREE.Mesh(shell, face.material);
+      wall.name = 'fasade';
+      wall.position.set(x, h / 2, centre);
       const top = new THREE.Mesh(new THREE.CylinderGeometry(depth * 0.62, depth * 0.62, d + 0.2, 3), roof);
       top.rotation.x = -Math.PI / 2;
       top.scale.z = 0.55;
       top.position.set(x, h + depth * 0.62 * 0.55 * 0.5, centre);
-      scene.add(top);
+      scene.add(wall, top);
+
+      // Utstikk regnet fra veggen og ut mot gaten.
+      const out = (n) => s * (5.5 - n);
+      put('sokler', stoneStep, 0.08, 0.35, d, out(0.04), 0.17, centre);
+      put('takrenner', metal, 0.16, 0.1, d + 0.2, out(0.08), h - 0.03, centre);
+      put('takrenner', metal, 0.08, h, 0.08, out(0.06), h / 2, centre - d / 2 + 0.15);
+      put('piper', face.material.map === stone ? stoneStep : soil, 0.4, 0.9, 0.4, s * (5.5 + depth * 0.55), h + 1, centre + d * 0.2);
+
+      const door = centre + (rnd() - 0.5) * (d - 2.4);
+      put('karmer', frame, 0.06, 1.95, 1.06, out(0.03), 0.98, door);
+      put('dører', pick(doors), 0.08, 1.82, 0.86, out(0.05), 0.92, door);
+      put('vinduer', lit[0], 0.02, 0.3, 0.5, out(0.1), 1.55, door);
+      put('trapper', stoneStep, 0.5, 0.1, 1.2, out(0.25), 0.08, door);
+      put('lykter', lampGlass, 0.1, 0.14, 0.1, out(0.08), 2.15, door);
+
       for (let wy = 1.25; wy < h - 0.4; wy += 1.5) {
         for (let wz = centre - d / 2 + 1; wz < centre + d / 2 - 0.6; wz += 1.6) {
-          windows[rnd() < 0.45 ? 0 : 1].push([s * 5.47, wy, wz]);
+          if (wy < 2 && Math.abs(wz - door) < 1) continue;
+          const on = rnd() < 0.45;
+          put('karmer', frame, 0.05, 0.99, 0.84, out(0.025), wy, wz);
+          put('vinduer', on ? pick(lit) : dark, 0.02, 0.85, 0.7, out(0.06), wy, wz);
+          put('karmer', frame, 0.02, 0.85, 0.04, out(0.075), wy, wz);
+          put('karmer', frame, 0.02, 0.04, 0.7, out(0.075), wy + 0.14, wz);
+          put('karmer', frame, 0.14, 0.06, 0.92, out(0.07), wy - 0.5, wz);
+          if (on && rnd() < 0.45) for (const side of [-0.25, 0.25]) put('gardiner', curtain, 0.02, 0.85, 0.17, out(0.072), wy, wz + side);
+          if (wy < 2 && rnd() < 0.35) {
+            put('blomsterkasse', soil, 0.2, 0.14, 0.8, out(0.14), wy - 0.62, wz);
+            put('planter', leaf, 0.18, 0.1, 0.74, out(0.14), wy - 0.5, wz);
+            const flower = pick(bloom);
+            for (let k = -0.3; k <= 0.3; k += 0.15) put('blomster', flower, 0.07, 0.07, 0.07, out(0.18), wy - 0.43, wz + k);
+          }
         }
       }
     }
   }
-  const pane = new THREE.BoxGeometry(0.06, 0.85, 0.7), dummy = new THREE.Object3D();
-  [0xffc878, 0x1d2634].forEach((color, i) => {
-    const panes = new THREE.InstancedMesh(pane, flat(color), windows[i].length);
-    windows[i].forEach((at, k) => {
-      dummy.position.set(...at);
+
+  // Liv på fortauet.
+  for (const [z, s] of [[-12, -1], [-52, 1], [-88, -1], [-116, -1]]) {
+    put('benk', soil, 0.45, 0.07, 1.6, s * 5, 0.47, z);
+    put('benk', soil, 0.07, 0.4, 1.6, s * 5.24, 0.75, z);
+    for (const dz of [-0.7, 0.7]) put('benk', metal, 0.4, 0.45, 0.07, s * 5.02, 0.23, z + dz);
+  }
+  const red = std(0x8d2a24);
+  for (const [z, s] of [[-24, 1], [-104, 1]]) {
+    put('postkasse', metal, 0.1, 0.8, 0.1, s * 5.1, 0.4, z);
+    put('postkasse', red, 0.34, 0.46, 0.42, s * 5.1, 1, z);
+    put('postkasse', flat(0xe8c56a), 0.02, 0.04, 0.24, s * 4.92, 1.08, z);
+  }
+  const parked = makeBike().group;
+  parked.position.set(-4.9, 0.04, -44);
+  parked.rotation.y = 0.12;
+  scene.add(parked);
+
+  const unit = new THREE.BoxGeometry(1, 1, 1), dummy = new THREE.Object3D();
+  for (const { name, material, list } of bits.values()) {
+    const mesh = new THREE.InstancedMesh(unit, material, list.length);
+    mesh.name = name;
+    list.forEach(([w, h, d, x, y, z], i) => {
+      dummy.scale.set(w, h, d);
+      dummy.position.set(x, y, z);
       dummy.updateMatrix();
-      panes.setMatrixAt(k, dummy.matrix);
+      mesh.setMatrixAt(i, dummy.matrix);
     });
-    scene.add(panes);
-  });
+    scene.add(mesh);
+  }
 
   const glow = glowTexture(), lamps = [];
   const soft = (opacity) => ({ map: glow, color: 0xffb860, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });

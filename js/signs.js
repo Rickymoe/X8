@@ -36,13 +36,13 @@ export function addSigns(scene, texts) {
   return SIGNS.map(({ x, z }, i) => {
     const sign = new THREE.Group();
     sign.position.set(x, 0, z);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.57),
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.96),
       new THREE.MeshBasicMaterial({ map: face(texts[i].title, texts[i].body), fog: false, toneMapped: false }));
     board.position.set(0, 1.75, 0.04);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.67, 0.06), iron);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.06, 0.06), iron);
     back.position.y = 1.75;
     sign.add(back, board);
-    for (const side of [-0.9, 0.9]) {
+    for (const side of [-1.1, 1.1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), iron);
       post.position.set(side, 0.45, 0);
       sign.add(post);

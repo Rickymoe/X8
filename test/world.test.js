@@ -17,3 +17,17 @@ test('kaféen har dør, innside, glass og glød', () => {
   const cafe = scene.getObjectByName('kafé');
   for (const name of ['innside', 'dør', 'glass', 'glød']) assert.ok(cafe.getObjectByName(name), name);
 });
+test('husene har dører, karmer, takrenner og ulike materialer', () => {
+  const count = (name) => all((o) => o.name === name).reduce((n, o) => n + (o.count ?? 1), 0);
+  assert.ok(count('dører') >= 30);
+  assert.ok(count('karmer') >= 200);
+  assert.ok(count('takrenner') >= 30);
+  const facades = new Set(all((o) => o.name === 'fasade').map((o) => o.material.map));
+  assert.equal(facades.size, 3);
+});
+test('fortauet har liv', () => {
+  for (const name of ['benk', 'postkasse', 'blomsterkasse']) assert.ok(all((o) => o.name === name).length, name);
+});
+test('detaljene tegnes samlet', () => {
+  assert.ok(all((o) => o.isMesh || o.isSprite).length < 520);
+});
