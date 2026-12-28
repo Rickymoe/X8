@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, MARK } from './path.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN } from './path.js';
 import { addSigns, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
@@ -11,7 +11,8 @@ const scenes = [...document.querySelectorAll('.scene')];
 const infos = [...document.querySelectorAll('.info[data-sign]')];
 const services = [...document.querySelectorAll('.info[data-service]')];
 const offers = [...document.querySelectorAll('.info[data-back]')];
-const turnButton = document.querySelector('.turn');
+const turnButton = document.querySelector('.turn:not(.uturn)');
+const uturnButton = document.querySelector('.uturn');
 const backButton = document.querySelector('.back');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
@@ -71,6 +72,8 @@ function start() {
   });
   // Ut av sidegaten: tilbake til et sted på hovedgaten.
   function leave(place) {
+    stopRide();
+    uturnButton.hidden = true;
     film.classList.remove('is-side');
     scrollTo({ top: place(), behavior: 'instant' });
     away = null;
@@ -81,6 +84,23 @@ function start() {
     yaw = yawGoal = 0;
     dirty = true;
   }
+  // Trykk på U-sving-tegnet: siden scroller selv gjennom svingen.
+  let ride = 0;
+  const stopRide = () => { cancelAnimationFrame(ride); ride = 0; };
+  uturnButton.addEventListener('click', () => {
+    const from = scrollY;
+    const to = film.offsetTop + (reversed ? 1 - AFTER_UTURN : AFTER_UTURN) * (film.offsetHeight - canvas.clientHeight);
+    const began = performance.now();
+    const step = () => {
+      const t = calm.matches ? 1 : Math.min(1, (performance.now() - began) / 3000);
+      scrollTo({ top: from + (to - from) * t * t * (3 - 2 * t), behavior: 'instant' });
+      ride = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    stopRide();
+    step();
+  });
+  // Scroller man selv underveis, overtar man.
+  for (const type of ['wheel', 'touchstart', 'keydown']) addEventListener(type, stopRide, { passive: true });
   backButton.addEventListener('click', () => { const y = away.scrollY; leave(() => y); });
   const scrollAt = (z) => {
     const q = scrollFor(z);
@@ -134,13 +154,12 @@ function start() {
   const draw = (p) => paint({ x: bikeX(p), z: bikeZ(p), heading: 0 }, cameraAt(p));
 
   // Knappen legges oppå merkingen i veien, så man trykker rett på den.
-  function placeButton(p) {
-    turnButton.hidden = !canTurn(p);
-    if (turnButton.hidden) return;
+  function place(button, x, z, halfX, halfZ) {
+    button.hidden = false;
     camera.updateMatrixWorld();
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => {
-      tip.set(roadMark.position.x + sx * MARK.width * roadMark.scale.x / 2, 0, MARK.z + sz * MARK.length / 2).project(camera);
+      tip.set(x + sx * halfX, 0, z + sz * halfZ).project(camera);
       return [(tip.x + 1) / 2 * w, (1 - tip.y) / 2 * h];
     }));
     // Minst stor nok til en finger, og alltid innenfor skjermen.
@@ -149,7 +168,12 @@ function start() {
       return [Math.max(8, Math.min(limit - size - 8, (low + high - size) / 2)), size];
     };
     const [left, width] = span(corners.map((c) => c[0]), w), [top, height] = span(corners.map((c) => c[1]), h);
-    Object.assign(turnButton.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    Object.assign(button.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+  }
+
+  function placeButton(p) {
+    if (!canTurn(p)) { turnButton.hidden = true; return; }
+    place(turnButton, roadMark.position.x, MARK.z, MARK.width * roadMark.scale.x / 2, MARK.length / 2);
   }
 
   function sideFrame() {
@@ -169,6 +193,9 @@ function start() {
     const back = out > 0 || returning(next);
     showBack(back);
     paint(spot, rideView(spot));
+    // Tegnet ligger på tvers av verden: lengden går langs x.
+    if (t === 1 && !out && canUturn(next)) place(uturnButton, UTURN.x, UTURN.z, UTURN.length / 2, UTURN.width / 2);
+    else uturnButton.hidden = true;
     // Teksten til skiltet man nærmer seg, på smale skjermer og uten bevegelse.
     const places = back ? BACK_SIGNS : SIDE_SIGNS, boxes = back ? offers : services;
     const fx = -Math.sin(spot.heading);

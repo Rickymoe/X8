@@ -140,3 +140,7 @@ export function scrollFor(z) {
   const [[q0, p0], [q1, p1]] = [KNOTS[i - 1], KNOTS[i]];
   return mix(q0, q1, (lo - p0) / (p1 - p0));
 }
+
+// Trykker man på U-sving-tegnet, scrolles det hit.
+export const AFTER_UTURN = 0.7;
+export const canUturn = (u) => u < TURN_IN && sideAt(u).x - UTURN.x > 2 && sideAt(u).x - UTURN.x < 20;
