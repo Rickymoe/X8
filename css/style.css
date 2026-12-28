@@ -52,3 +52,9 @@ h3 { font-size: 1.3rem; margin-bottom: 4px; color: var(--gold); }
 .film.is-side { height: 1100svh; }
 @media (prefers-reduced-motion: reduce) { .turn svg { animation: none; } }
 .is-static .turn, .is-static .back { display: none; }
+canvas { transition: opacity .5s; }
+canvas.is-faded { opacity: 0; }
+
+.logo { position: absolute; left: 16px; top: 16px; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 6px; color: var(--gold); font: italic 700 1.5rem Georgia, serif; cursor: pointer; text-shadow: 0 1px 6px #000; }
+.logo:focus-visible { outline: 3px solid var(--ice); outline-offset: 3px; }
+.is-static .logo { display: none; }

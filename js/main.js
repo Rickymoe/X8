@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN } from './path.js';
-import { addSigns, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addCafeSign } from './signs.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight } from './path.js';
+import { addSigns, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
 
@@ -11,9 +11,11 @@ const scenes = [...document.querySelectorAll('.scene')];
 const infos = [...document.querySelectorAll('.info[data-sign]')];
 const services = [...document.querySelectorAll('.info[data-service]')];
 const offers = [...document.querySelectorAll('.info[data-back]')];
-const turnButton = document.querySelector('.turn:not(.uturn)');
+const turnButton = document.querySelector('.turn:not(.uturn):not(.choice)');
+const choices = [...document.querySelectorAll('.choice')];
 const uturnButton = document.querySelector('.uturn');
 const backButton = document.querySelector('.back');
+const logo = document.querySelector('.logo');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
 const reversed = matchMedia('(pointer: coarse)').matches;
@@ -40,13 +42,26 @@ function start() {
   const sideSigns = addSideSigns(scene, services.map(read));
   const backSigns = addBackSigns(scene, offers.map(read));
   const uturn = addUturnMark(scene);
+  const arrows = addArrows(scene);
+  // Maling i veien vises bare når den trengs, og toner inn over fire meter.
+  const reveal = (mark, metres) => {
+    mark.material.opacity = Math.max(0, Math.min(1, metres / 4));
+    mark.visible = metres > 0;
+  };
+  const hideArrows = () => {
+    Object.values(arrows).forEach((mark) => { mark.visible = false; });
+    choices.forEach((button) => { button.hidden = true; });
+  };
   const showBack = (back) => {
-    uturn.visible = !back;
     sideSigns.forEach((sign) => { sign.visible = !back; });
     backSigns.forEach((sign) => { sign.visible = back; });
   };
   showBack(false);
+  uturn.visible = false;
+  hideArrows();
   let spin = 0, last = null;
+  // Det som sist ble tegnet, og flyturen til start når den pågår.
+  let seen = null, flying = null;
   const roadMark = addRoadMark(scene, 'Tjenester');
   const tip = new THREE.Vector3();
   // Når man er inne i sidegaten: hvor man kom fra, og hvor langt svingen har kommet.
@@ -74,6 +89,9 @@ function start() {
   function leave(place) {
     stopRide();
     uturnButton.hidden = true;
+    uturn.visible = false;
+    hideArrows();
+    signs.forEach((sign) => { sign.visible = true; });
     film.classList.remove('is-side');
     scrollTo({ top: place(), behavior: 'instant' });
     away = null;
@@ -87,25 +105,71 @@ function start() {
   // Trykk på U-sving-tegnet: siden scroller selv gjennom svingen.
   let ride = 0;
   const stopRide = () => { cancelAnimationFrame(ride); ride = 0; };
-  uturnButton.addEventListener('click', () => {
+  // La siden scrolle selv til u (0–1) i sidegaten.
+  function rideTo(u, duration) {
     const from = scrollY;
-    const to = film.offsetTop + (reversed ? 1 - AFTER_UTURN : AFTER_UTURN) * (film.offsetHeight - canvas.clientHeight);
+    const to = film.offsetTop + (reversed ? 1 - u : u) * (film.offsetHeight - canvas.clientHeight);
     const began = performance.now();
     const step = () => {
-      const t = calm.matches ? 1 : Math.min(1, (performance.now() - began) / 3000);
+      const t = calm.matches ? 1 : Math.min(1, (performance.now() - began) / duration);
       scrollTo({ top: from + (to - from) * t * t * (3 - 2 * t), behavior: 'instant' });
       ride = t < 1 ? requestAnimationFrame(step) : 0;
     };
     stopRide();
     step();
-  });
+  }
+  uturnButton.addEventListener('click', () => rideTo(AFTER_UTURN, 3000));
+  choices.forEach((button) => button.addEventListener('click', () => {
+    away.choice = button.dataset.to;
+    hideArrows();
+    rideTo(1, Math.max(300, (1 - shown) * 9000));
+  }));
   // Scroller man selv underveis, overtar man.
-  for (const type of ['wheel', 'touchstart', 'keydown']) addEventListener(type, stopRide, { passive: true });
+  for (const type of ['wheel', 'touchstart', 'keydown']) addEventListener(type, () => {
+    // Avbrutt tur: valget i krysset kommer tilbake.
+    if (ride && away && !away.leaving) away.choice = null;
+    stopRide();
+  }, { passive: true });
   backButton.addEventListener('click', () => { const y = away.scrollY; leave(() => y); });
   const scrollAt = (z) => {
     const q = scrollFor(z);
     return film.offsetTop + (reversed ? 1 - q : q) * (film.offsetHeight - canvas.clientHeight);
   };
+
+  logo.addEventListener('click', () => {
+    if (flying || (!away && shown < 0.02)) return;
+    const from = seen;
+    stopRide();
+    canvas.classList.remove('is-faded');
+    if (away) leave(startOfFilm);
+    else scrollTo({ top: startOfFilm(), behavior: 'instant' });
+    release();
+    yaw = 0;
+    shown = null;
+    dirty = true;
+    if (calm.matches) return;
+    flying = { from, began: performance.now() };
+    turnButton.hidden = true;
+    roadMark.visible = false;
+    [...scenes, ...infos].forEach((el) => el.classList.remove('is-on'));
+    caption = reading = undefined;
+  });
+
+  function flyFrame() {
+    const t = Math.min(1, (performance.now() - flying.began) / 2600);
+    const { pos, look, bike: at } = flight(t, flying.from);
+    camera.position.set(...pos);
+    camera.lookAt(...look);
+    bike.group.position.set(at.x, at.y, at.z);
+    bike.group.rotation.y = at.heading;
+    lightLamps(scene, at.z, at.x, at.heading);
+    renderer.render(scene, camera);
+    if (t === 1) {
+      flying = null;
+      last = null;
+      dirty = true;
+    }
+  }
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!away && shown < 0.32) return;
@@ -148,10 +212,14 @@ function start() {
     last = spot;
     bike.wheels.forEach((wheel) => { wheel.rotation.x = spin; });
     lightLamps(scene, spot.z, spot.x, spot.heading);
+    seen = { ...aimed, bike: spot };
     renderer.render(scene, camera);
   }
 
-  const draw = (p) => paint({ x: bikeX(p), z: bikeZ(p), heading: 0 }, cameraAt(p));
+  const draw = (p) => {
+    reveal(roadMark, canTurn(p) ? 18 - (bikeZ(p) - MARK.z) : 0);
+    paint({ x: bikeX(p), z: bikeZ(p), heading: 0 }, cameraAt(p));
+  };
 
   // Knappen legges oppå merkingen i veien, så man trykker rett på den.
   function place(button, x, z, halfX, halfZ) {
@@ -186,13 +254,26 @@ function start() {
     // Ved enden av returen svinger sykkelen selv ut på hovedgaten.
     if (!away.leaving && goal > 0.997 && next > 0.99) {
       away.leaving = performance.now();
-      backButton.hidden = true;
     }
     const out = away.leaving ? since(away.leaving) : 0;
-    const spot = out ? exitAt(out) : t < 1 ? turnAt(t, away.z0) : sideAt(next);
+    const right = away.choice === 'start';
+    const spot = out ? exitAt(out, right) : t < 1 ? turnAt(t, away.z0) : sideAt(next);
     const back = out > 0 || returning(next);
     showBack(back);
+    roadMark.visible = false;
+    signs.forEach((sign) => { sign.visible = out > 0; });
+    const riding = t === 1 && !out;
+    reveal(uturn, riding && canUturn(next) ? 20 - (spot.x - UTURN.x) : 0);
+    const atJunction = riding && junctionAhead(next) && !away.choice;
+    Object.values(arrows).forEach((mark) => reveal(mark, riding && junctionAhead(next) ? spot.x + 24 : 0));
+    // Pilene tar over for knappen i hjørnet.
+    backButton.hidden = out > 0 || (riding && junctionAhead(next));
     paint(spot, rideView(spot));
+    choices.forEach((button) => {
+      const arrow = ARROWS[button.dataset.to];
+      if (atJunction) place(button, arrow.x, arrow.z, arrow.length / 2, arrow.width / 2);
+      else button.hidden = true;
+    });
     // Tegnet ligger på tvers av verden: lengden går langs x.
     if (t === 1 && !out && canUturn(next)) place(uturnButton, UTURN.x, UTURN.z, UTURN.length / 2, UTURN.width / 2);
     else uturnButton.hidden = true;
@@ -202,12 +283,15 @@ function start() {
     const k = places.findIndex((s) => (s.x - spot.x) * fx > 2 && (s.x - spot.x) * fx <= 9);
     const reading = t === 1 && !out && (calm.matches || camera.aspect < 0.8);
     [services, offers].forEach((list) => list.forEach((el, i) => el.classList.toggle('is-on', reading && list === boxes && i === k)));
-    if (out === 1) leave(() => scrollAt(EXIT_Z));
+    // Til start: ton ut under svingen og inn igjen ved den parkerte sykkelen.
+    canvas.classList.toggle('is-faded', right && out > 0.55 && out < 1);
+    if (out === 1) leave(right ? startOfFilm : () => scrollAt(EXIT_Z));
   }
 
   function frame() {
     if (root.classList.contains('is-static')) return;
     requestAnimationFrame(frame);
+    if (flying) return flyFrame();
     if (away) return sideFrame();
     const goal = target();
     const sign = signAt(goal);

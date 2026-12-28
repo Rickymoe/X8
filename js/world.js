@@ -100,7 +100,7 @@ export function makeWorld() {
   for (let i = 0; i < 49; i++) {
     const z = 14 - i * 4, place = new THREE.Matrix4().makeTranslation(-1.6, 0.006, z);
     // Ingen stripe tvers gjennom veimerkingen.
-    if (Math.abs(z - MARK.z) < MARK.length / 2 + 1) place.scale(new THREE.Vector3(0, 0, 0));
+    if (Math.abs(z - MARK.z) < MARK.length / 2 + 1 || Math.abs(z - JUNCTION_Z) < 4) place.scale(new THREE.Vector3(0, 0, 0));
     stripes.setMatrixAt(i, place);
   }
   scene.add(stripes);

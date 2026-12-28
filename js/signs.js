@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { SIGNS, SIDE_SIGNS, BACK_SIGNS, MARK, UTURN } from './path.js';
+import { SIGNS, SIDE_SIGNS, BACK_SIGNS, MARK, UTURN, ARROWS } from './path.js';
 
 // Teksten tegnes på et lerret og legges på skiltet. Kilden er HTML-en.
 function face(title, body) {
@@ -105,14 +105,17 @@ const head = (g, ...points) => {
   g.fill();
 };
 
-// Veimerkingen før krysset: pil til venstre og navnet på sidegaten.
-export const addRoadMark = (scene, name) => paintOnRoad(scene, MARK, (g) => {
+// Svingpil med navnet på dit den fører, under.
+const turnArrow = (name, right) => (g) => {
+  g.save();
+  if (right) { g.translate(512, 0); g.scale(-1, 1); }
   g.beginPath();
   g.moveTo(330, 700);
   g.lineTo(330, 380);
   g.quadraticCurveTo(330, 250, 190, 250);
   g.stroke();
   head(g, [30, 250], [200, 90], [200, 410]);
+  g.restore();
   // Bokstavene strekkes, så de kan leses flatt mot veien.
   g.translate(256, 1010);
   g.scale(1, 3);
@@ -120,7 +123,18 @@ export const addRoadMark = (scene, name) => paintOnRoad(scene, MARK, (g) => {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(name.toUpperCase(), 0, 0, 496);
-});
+};
+
+export const addRoadMark = (scene, name) => paintOnRoad(scene, MARK, turnArrow(name, false));
+
+// De to valgene i T-krysset. Man kommer østover (+x).
+export function addArrows(scene) {
+  return Object.fromEntries([['kafe', 'Kaféen', false], ['start', 'Start', true]].map(([key, name, right]) => {
+    const mark = paintOnRoad(scene, ARROWS[key], turnArrow(name, right));
+    mark.rotation.z = -Math.PI / 2;
+    return [key, mark];
+  }));
+}
 
 // Opp til høyre, rundt og ned til venstre.
 export function addUturnMark(scene) {

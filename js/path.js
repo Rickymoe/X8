@@ -23,6 +23,11 @@ export const MARK = { x: -1.55, z: JUNCTION_Z + 7, width: 2.4, length: 6 };
 export const canTurn = (p) => p >= 0.42 && bikeZ(p) - MARK.z > 2 && bikeZ(p) - MARK.z < 18;
 // U-sving-tegnet i enden av sidegaten.
 export const UTURN = { x: -40.5, z: JUNCTION_Z, width: 2.6, length: 5 };
+// Pilene i T-krysset, sett på vei tilbake fra sidegaten.
+export const ARROWS = {
+  kafe: { x: -2, z: JUNCTION_Z - 1.5, width: 2.2, length: 6 },
+  start: { x: -2, z: JUNCTION_Z + 1.5, width: 2.2, length: 6 },
+};
 const SIDE_START = -8, SIDE_END = -43, LANE = 1.2;
 // Andeler av scrollen i sidegaten: ut, U-sving, tilbake.
 const TURN_IN = 0.42, TURN_OUT = 0.66;
@@ -125,7 +130,7 @@ function curve(points, t) {
 }
 // Inn i sidegaten fra stedet man trykket, og til venstre ut igjen etter returen.
 export const turnAt = (t, z0) => curve([[0, z0], [0, JUNCTION_Z], [-2, JUNCTION_Z], [SIDE_START, JUNCTION_Z]], t);
-export const exitAt = (t) => curve([[SIDE_START, JUNCTION_Z], [-2, JUNCTION_Z], [0, JUNCTION_Z], [0, EXIT_Z]], t);
+export const exitAt = (t, right = false) => curve([[SIDE_START, JUNCTION_Z], [-2, JUNCTION_Z], [0, JUNCTION_Z], [0, right ? 2 * JUNCTION_Z - EXIT_Z : EXIT_Z]], t);
 
 export function rideView({ x, z, heading }) {
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
@@ -144,3 +149,17 @@ export function scrollFor(z) {
 // Trykker man på U-sving-tegnet, scrolles det hit.
 export const AFTER_UTURN = 0.7;
 export const canUturn = (u) => u < TURN_IN && sideAt(u).x - UTURN.x > 2 && sideAt(u).x - UTURN.x < 20;
+export const junctionAhead = (u) => returning(u) && sideAt(u).x > -24;
+
+// Flyturen til start: kamera og sykkel løftes over takene og lander ved parkeringen.
+export function flight(t, from) {
+  const e = smooth(0, 1, t), end = cameraAt(0);
+  const up = Math.sin(Math.PI * e) * Math.min(14, 3 + Math.hypot(from.bike.x, from.bike.z) * 0.12);
+  const raise = ([x, y, z], by) => [x, y + by, z];
+  const turnBack = Math.atan2(Math.sin(from.bike.heading), Math.cos(from.bike.heading));
+  return {
+    pos: raise(mix3(from.pos, end.pos, e), up),
+    look: raise(mix3(from.look, end.look, e), up * 0.7),
+    bike: { x: mix(from.bike.x, 0, e), y: up * 0.8, z: mix(from.bike.z, 0, e), heading: turnBack * (1 - e) },
+  };
+}
