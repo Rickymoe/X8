@@ -124,7 +124,8 @@ export function paintGables(scene, names, texts, places, spot = 'veggplass') {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
-    const width = places[i].width - 0.3;
+    // Samme skriftstørrelse selv om gavlen er bred.
+    const width = Math.min(3.4, places[i].width - 0.3);
     const paint = new THREE.Mesh(new THREE.PlaneGeometry(width, width * canvas.height / canvas.width),
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
     paint.rotation.y = Math.PI / 2;

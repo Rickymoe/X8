@@ -29,20 +29,22 @@ export const ARROWS = {
 };
 // Gavlhusene står i husrekken. Huset foran er tatt ut, så gavlen kommer frem.
 export const FRONT = 5.5, GAP = 6.5, GABLE_LENGTH = 7.5;
-const YAW = 0.2;
-// Midten av gavlen, målt fra midten av gaten, når hjørnet står i rekken.
-const gableOffset = (width) => FRONT + (width / 2) * Math.cos(YAW);
+export const YAW = 0.2;
+// Midten av gavlen, målt fra midten av gaten. Sideveggen står i flukt med rekken.
+const gableOffset = (width) => FRONT + width / 2;
+// Teksten står så langt inn fra veisiden av gavlen.
+export const TEXT_AT = 1.8;
 export const GABLES = SIDE_SIGNS.map(({ x }, i) => {
-  const side = i % 2 ? -1 : 1, width = 4;
-  return { x, z: JUNCTION_Z + side * gableOffset(width), yaw: YAW * side, width, height: 5 };
+  const side = i % 2 ? -1 : 1, width = 6, height = [5.4, 5.8, 5.2, 6][i];
+  return { x, z: JUNCTION_Z + side * gableOffset(width), yaw: YAW * side, width, height };
 });
 // Hovedgaten: gavlen står litt forbi lesestedet, så hele veggen synes.
 // Returtekstene males på baksiden av Te og Kaffe, som ligger åpne mot glipen bak.
 export const BACK_SIGNS = [GABLES[1], GABLES[0]].map(({ x, z, yaw, width, height }) => ({
-  x: x - GABLE_LENGTH * Math.cos(yaw), z: z + GABLE_LENGTH * Math.sin(yaw), yaw, width, height,
+  x: x - GABLE_LENGTH + Math.tan(YAW) * TEXT_AT, z: z - Math.sign(z - JUNCTION_Z) * (width / 2 - TEXT_AT), yaw, width, height,
 }));
 export const MAIN_GABLES = SIGNS.map(({ x, z }) => {
-  const side = Math.sign(x), width = 4;
+  const side = Math.sign(x), width = 6;
   return { x: side * gableOffset(width), z: z - 5, yaw: -Math.PI / 2 - side * YAW, width, height: 5 };
 });
 // Lyktene i sidegaten: [x, side].

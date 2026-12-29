@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GABLES, MAIN_GABLES, GAP, FRONT, JUNCTION_Z, SIDE_SIGNS, SIGNS, SIDE_LAMPS, BACK_SIGNS, GABLE_LENGTH } from '../js/path.js';
+import { GABLES, MAIN_GABLES, GAP, FRONT, JUNCTION_Z, SIDE_SIGNS, SIGNS, SIDE_LAMPS, BACK_SIGNS, GABLE_LENGTH, TEXT_AT } from '../js/path.js';
 import { makeWorld } from '../js/world.js';
 
-const inner = (offset, g) => offset - (g.width / 2) * Math.cos(g.yaw);
+const inner = (offset, g) => offset - g.width / 2;
 
 test('gavlhusene i sidegaten står i husrekken, ikke på fortauet', () => {
   assert.equal(GABLES.length, 4);
@@ -17,7 +17,7 @@ test('gavlene på hovedgaten står i rekken, på hver sin side, foran der man le
   assert.equal(MAIN_GABLES.length, 3);
   MAIN_GABLES.forEach((g, i) => {
     assert.equal(Math.sign(g.x), Math.sign(SIGNS[i].x));
-    assert.ok(Math.abs(inner(Math.abs(g.x), { width: g.width, yaw: Math.abs(g.yaw) - Math.PI / 2 }) - FRONT) < 0.01);
+    assert.ok(Math.abs(inner(Math.abs(g.x), g) - FRONT) < 0.01);
     const ahead = SIGNS[i].z + 8 - g.z;
     assert.ok(ahead > 11 && ahead < 16, ahead);
     // Vridd litt inn mot veien.
@@ -110,4 +110,45 @@ test('sidegaten har bare én husrekke, som hovedveien', () => {
     const at = o.getWorldPosition(o.position.clone());
     assert.ok(Math.abs(at.z - JUNCTION_Z) < 10, `hus i andre rekke ved ${at.x.toFixed(1)}`);
   });
+});
+test('gavlhusene fyller hele tomta, med sideveggen i flukt med rekken', () => {
+  const scene = makeWorld();
+  scene.updateMatrixWorld(true);
+  const all = [...GABLES.map((g, i) => [`gavl${i}`, g]), ...MAIN_GABLES.map((g, i) => [`hovedgavl${i}`, g])];
+  for (const [name, g] of all) {
+    assert.ok(g.width >= 6, `${name} smalere enn naboene`);
+    const house = scene.getObjectByName(name), side = name.startsWith('gavl');
+    const inward = side ? -Math.sign(g.z - JUNCTION_Z) : Math.sign(g.x);
+    for (const x of [0, -GABLE_LENGTH]) {
+      const at = house.localToWorld(house.position.clone().set(x, 0, inward * g.width / 2));
+      const lateral = Math.abs(side ? at.z - JUNCTION_Z : at.x);
+      assert.ok(Math.abs(lateral - FRONT) < 0.01, `${name} hjørne ${lateral}`);
+    }
+    // Teksten er vridd litt inn mot veien.
+    const spot = house.getObjectByName('veggplass');
+    const a = spot.localToWorld(spot.position.clone().set(0, 0, 0));
+    const along = spot.localToWorld(spot.position.clone().set(0, 0, 1)).sub(a);
+    const normal = spot.localToWorld(spot.position.clone().set(1, 0, 0)).sub(a);
+    const face = along.cross(house.position.clone().set(0, 1, 0)).normalize();
+    if (face.dot(normal) < 0) face.negate();
+    const road = side ? -Math.sign(g.z - JUNCTION_Z) * face.z : -Math.sign(g.x) * face.x;
+    assert.ok(road > 0.1 && road < 0.3, `${name} vinkel ${road}`);
+  }
+});
+test('gavlhusene har ulik form og kledning', () => {
+  const scene = makeWorld();
+  const houses = [0, 1, 2, 3].map((i) => scene.getObjectByName(`gavl${i}`));
+  assert.equal(new Set(houses.map((h) => h.userData.form)).size, 4);
+  assert.ok(new Set(houses.map((h) => h.userData.kledning)).size >= 3);
+});
+test('teksten står på veisiden av gavlen, så huset foran ikke skjuler den', () => {
+  const scene = makeWorld();
+  scene.updateMatrixWorld(true);
+  const lateral = (name, part, along) => {
+    const at = scene.getObjectByName(name).getObjectByName(part);
+    const p = at.getWorldPosition(at.position.clone());
+    return Math.abs(along ? p.z - JUNCTION_Z : p.x);
+  };
+  GABLES.forEach((g, i) => assert.ok(Math.abs(lateral(`gavl${i}`, 'veggplass', true) - FRONT - TEXT_AT) < 0.2));
+  MAIN_GABLES.forEach((g, i) => assert.ok(Math.abs(lateral(`hovedgavl${i}`, 'veggplass', false) - FRONT - TEXT_AT) < 0.2));
 });
