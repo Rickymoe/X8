@@ -38,11 +38,11 @@ test('fortauet har liv', () => {
   for (const name of ['benk', 'postkasse', 'blomsterkasse']) assert.ok(all((o) => o.name === name).length, name);
 });
 test('detaljene tegnes samlet', () => {
-  assert.ok(all((o) => o.isMesh || o.isSprite).length < 720);
+  assert.ok(all((o) => o.isMesh || o.isSprite).length < 790);
 });
 test('butikkfasader med markiser og varer i vinduene, i begge gatene', () => {
   scene.updateMatrixWorld(true);
-  const places = (name) => all((o) => o.name === name).flatMap((o) => Array.from({ length: o.count ?? 1 }, (_, i) => {
+  const places = (name) => all((o) => o.name.startsWith(name)).flatMap((o) => Array.from({ length: o.count ?? 1 }, (_, i) => {
     const m = new THREE.Matrix4();
     if (o.isInstancedMesh) o.getMatrixAt(i, m);
     return new THREE.Vector3().setFromMatrixPosition(m.premultiply(o.matrixWorld));
@@ -52,7 +52,7 @@ test('butikkfasader med markiser og varer i vinduene, i begge gatene', () => {
     assert.ok(at.some((p) => Math.abs(p.x) < 7 && p.z > -50), `${name} på hovedveien`);
     assert.ok(at.some((p) => p.x < -12 && Math.abs(p.z + 57) < 7), `${name} i sidegaten`);
   }
-  assert.ok(places('butikkvindu').length >= 20);
+  assert.ok(places('butikkvindu').length >= 16);
   assert.ok(places('varer').length >= 200);
 });
 test('brostein i gatene, asfalt i krysset og ved U-svingen', () => {
@@ -95,4 +95,47 @@ test('trær langs gatene, uten å skjule gavltekster, lykter eller krysset', () 
   for (let z = 6, i = 0; z > -170; z -= 14, i++) assert.ok(!main.some((t) => Math.sign(t.x) === (i % 2 ? 1 : -1) && Math.abs(t.z - z) < 1.5), `i lykten ${z}`);
   const leaves = all((o) => o.name === 'løv').reduce((n, o) => n + o.count, 0);
   assert.ok(leaves > 3000, leaves);
+});
+test('hver butikk finnes bare én gang, spredt langs begge gatene', () => {
+  scene.updateMatrixWorld(true);
+  const spots = all((o) => o.name === 'skiltplass').map((o) => ({ type: o.userData.type, at: o.getWorldPosition(new THREE.Vector3()) }));
+  const types = ['bakeri', 'blomster', 'bok', 'elektronikk', 'fisk', 'frisør', 'frukt', 'garn', 'is', 'kiosk', 'ost', 'slakter', 'sykkel'];
+  assert.deepEqual(spots.map((s) => s.type).sort(), types);
+  const main = spots.filter((s) => Math.abs(s.at.x) < 7);
+  assert.equal(main.length, 9);
+  assert.ok(main.every((s) => s.at.z < 0 && s.at.z > -140), 'alle langs turen');
+  assert.ok(main.some((s) => s.at.z > -30) && main.some((s) => s.at.z < -115));
+  assert.ok(main.some((s) => s.at.x > 0) && main.some((s) => s.at.x < 0));
+  for (const s of spots) assert.ok(s.at.y > 2.3 && s.at.y < 2.75, s.at.y);
+  for (const type of types) assert.ok(all((o) => o.name === `varer-${type}`).length, type);
+});
+test('biblioteket er et stort bygg for seg selv, uten trær foran', () => {
+  scene.updateMatrixWorld(true);
+  const body = scene.getObjectByName('bibliotek'), size = new THREE.Box3().setFromObject(body);
+  assert.ok(size.max.z - size.min.z >= 13 && size.max.y >= 6.5 && size.max.x < -5.4);
+  for (const o of all((o) => o.name === 'fasade')) {
+    const other = new THREE.Box3().setFromObject(o);
+    assert.ok(other.max.x > 0 || other.min.z >= size.max.z - 0.01 || other.max.z <= size.min.z + 0.01 || other.min.x < -30, 'hus inni biblioteket');
+  }
+  const trunks = all((o) => o.name === 'stamme')[0], m = new THREE.Matrix4();
+  for (let i = 0; i < trunks.count; i++) {
+    trunks.getMatrixAt(i, m);
+    const at = new THREE.Vector3().setFromMatrixPosition(m);
+    assert.ok(!(at.x < 0 && at.x > -6 && at.z > size.min.z && at.z < size.max.z), `tre foran ${at.z}`);
+  }
+  assert.ok(scene.getObjectByName('bibliotekskilt'));
+});
+test('det butikkene setter ut, står inntil veggen og ikke i gangbanen', () => {
+  scene.updateMatrixWorld(true);
+  const out = all((o) => o.name.startsWith('ute-'));
+  assert.ok(out.length >= 4);
+  for (const mesh of out) {
+    for (let i = 0; i < mesh.count; i++) {
+      const m = new THREE.Matrix4();
+      mesh.getMatrixAt(i, m);
+      const box = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5)).applyMatrix4(m.premultiply(mesh.matrixWorld));
+      const near = box.min.x < -8 ? Math.min(Math.abs(box.min.z - JUNCTION_Z), Math.abs(box.max.z - JUNCTION_Z)) : Math.min(Math.abs(box.min.x), Math.abs(box.max.x));
+      assert.ok(near > 4.63, `${mesh.name} ${near}`);
+    }
+  }
 });

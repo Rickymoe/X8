@@ -2,6 +2,8 @@ import * as THREE from '../vendor/three.module.js';
 import { END_Z, PARK_X, JUNCTION_Z, MARK, GABLES, MAIN_GABLES, BACK_SIGNS, GAP, GABLE_LENGTH, YAW, TEXT_AT, SIDE_LAMPS } from './path.js';
 import { makeBike } from './bike.js';
 import { addPeople } from './people.js';
+import { SHOPS, SIDE_SHOPS, SHAPES, makeShops } from './shops.js';
+import { LIBRARY, addLibrary } from './library.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
 // Himmelen: lys ved horisonten, dyp blå øverst.
@@ -110,6 +112,7 @@ function treeSpots() {
   for (const s of [-1, 1]) {
     for (let z = 2; z > -130; z -= 7) {
       if (Math.abs(z - JUNCTION_Z) < 10) continue;
+      if (s === LIBRARY.side && Math.abs(z - LIBRARY.z) < LIBRARY.width / 2 + 1.5) continue;
       if (MAIN_GABLES.some((g) => Math.sign(g.x) === s && z > g.z - 2 && z < g.z + 15)) continue;
       // Lyktene står annenhver side hver 14. meter.
       const lamp = Math.round((6 - z) / 14);
@@ -254,10 +257,11 @@ export function makeWorld() {
   side.updateMatrix();
   scene.add(side);
   let street = null;
-  const put = (name, material, w, h, d, x, y, z, tilt = 0) => {
-    const key = name + material.uuid;
-    if (!bits.has(key)) bits.set(key, { name, material, list: [] });
-    bits.get(key).list.push([w, h, d, x, y, z, street, tilt]);
+  // shape: annen form enn kloss. color: egen farge per del. lean: helning langs gaten.
+  const put = (name, material, w, h, d, x, y, z, tilt = 0, { shape = 'box', color, lean = 0 } = {}) => {
+    const key = name + material.uuid + shape;
+    if (!bits.has(key)) bits.set(key, { name, material, shape, list: [] });
+    bits.get(key).list.push([w, h, d, x, y, z, street, tilt, lean, color]);
   };
 
   const plaster = pattern(64, 64, rough, 1, 1);
@@ -274,33 +278,13 @@ export function makeWorld() {
   const lit = [0x9cc4de, 0xb8d8ea, 0x87b0cc].map(flat), dark = flat(0x55768f), curtain = flat(0xe9e0d0);
   const lampGlass = flat(0xdfe8ee), soil = std(0x5a3a22), leaf = std(0x2f5a34), bloom = [0xc0453a, 0xd9a13b, 0xd8d2c4].map(flat);
 
-  // Butikker: markise i striper og varer i hyllene bak glasset.
-  const cloths = [0xd2453a, 0x2f8f6b, 0x2f6fb0, 0xe59a2e].map(std), white = std(0xfbf7ee);
-  const wares = [0xd8483c, 0xf0b429, 0x3f9d6a, 0x3b7fc4, 0xf0e3c4, 0x9b5fb5].map(std);
-  const backdrop = flat(0xfaedd2), shopWood = std(0x6b4a30);
-  let shops = 0, stocked = 0;
-  const shopWindow = (out, s, from, to, cloth) => {
-    const w = to - from, mid = (from + to) / 2;
-    put('butikkvindu', backdrop, 0.02, 1.4, w, out(0.03), 1.13, mid);
-    put('karmer', shopWood, 0.12, 0.36, w + 0.14, out(0.06), 0.25, mid);
-    put('karmer', frame, 0.2, 0.07, w + 0.2, out(0.1), 0.46, mid);
-    put('karmer', frame, 0.1, 0.09, w + 0.14, out(0.07), 1.87, mid);
-    for (const z of [from, mid, to]) put('karmer', frame, 0.08, 1.42, 0.06, out(0.11), 1.16, z);
-    for (const shelf of [0.55, 1.05]) {
-      put('hyller', shopWood, 0.14, 0.04, w, out(0.09), shelf, mid);
-      for (let z = from + 0.16; z < to - 0.1; z += 0.23) {
-        const h = 0.14 + (stocked % 3) * 0.07;
-        put('varer', wares[stocked++ % wares.length], 0.1, h, 0.15, out(0.11), shelf + 0.02 + h / 2, z);
-      }
-    }
-    // Markisen heller ut fra veggen, med en kappe ytterst.
-    const stripes = Math.round((w + 0.3) / 0.26), step = (w + 0.3) / stripes;
-    for (let i = 0; i < stripes; i++) {
-      const z = from - 0.15 + (i + 0.5) * step, colour = i % 2 ? white : cloth;
-      put('markise', colour, 0.75, 0.04, step, out(0.37), 2.17, z, 0.3 * s);
-      put('markise', colour, 0.03, 0.14, step, out(0.73), 1.99, z);
-    }
-  };
+  const shopFront = makeShops(put);
+  const gableCloth = std(0xd2453a), gableWhite = std(0xfbf7ee);
+  // Husene fullføres til slutt, når vi vet hvilke som får butikk.
+  const lots = [];
+  // Benker og postkasser på hovedveien: [z, side].
+  const BENCHES = [[-12, -1], [-52, 1], [-88, -1], [-116, -1]], POST = [[-24, 1], [-104, 1]];
+  const free = (s) => (z) => street !== null || ![...BENCHES, ...POST].some(([at, side]) => side === s && Math.abs(at - z) < 2);
 
   // front er avstanden fra midten av gaten til fasaden.
   // taken: strekk [fra, til] som gavlhus og glipene foran dem har tatt.
@@ -353,15 +337,22 @@ export function makeWorld() {
       put('trapper', stoneStep, 0.5, 0.1, 1.2, out(0.25), 0.08, door);
       put('lykter', lampGlass, 0.1, 0.14, 0.1, out(0.08), 2.15, door);
 
-      // Annethvert hus har butikk i første etasje, på hver side av døren.
-      const shop = shops++ % 2 === 0;
+      const spans = [[centre - d / 2 + 0.3, door - 0.75], [door + 0.75, centre + d / 2 - 0.3]].filter(([from, to]) => to - from >= 1.1);
+      const frameOf = street;
+      lots.push({ s, z: centre, frameOf, spans, finish: (type) => {
+      street = frameOf;
+      const shop = Boolean(type);
       if (shop) {
-        const cloth = cloths[(shops >> 1) % cloths.length];
-        for (const [from, to] of [[centre - d / 2 + 0.3, door - 0.75], [door + 0.75, centre + d / 2 - 0.3]]) {
-          if (to - from >= 1.1) shopWindow(out, s, from, to, cloth);
-        }
+        shopFront(type, out, s, { centre, d, door, spans, free: free(s) });
+        const spot = new THREE.Object3D();
+        spot.name = 'skiltplass';
+        spot.userData = { type: type.type, width: d - 0.4 };
+        spot.position.set(out(0.11), 2.52, centre);
+        spot.rotation.y = -s * Math.PI / 2;
+        (frameOf ?? scene).add(spot);
       }
-      for (let wy = shop ? 2.75 : 1.25; wy < h - 0.4; wy += 1.5) {
+      // Over butikken begynner vinduene høyere, så skiltet får plass.
+      for (let wy = shop ? 3.35 : 1.25; wy < h - (shop ? 0.55 : 0.4); wy += 1.5) {
         for (let wz = centre - d / 2 + 1; wz < centre + d / 2 - 0.6; wz += 1.6) {
           if (wy < 2 && Math.abs(wz - door) < 1) continue;
           const on = rnd() < 0.45;
@@ -379,9 +370,11 @@ export function makeWorld() {
           }
         }
       }
+      } });
     }
   };
-  const taken = (s) => MAIN_GABLES.filter((g) => Math.sign(g.x) === s).map((g) => [g.z - GABLE_LENGTH, g.z + GAP]);
+  const taken = (s) => MAIN_GABLES.filter((g) => Math.sign(g.x) === s).map((g) => [g.z - GABLE_LENGTH, g.z + GAP])
+    .concat(s === LIBRARY.side ? [[LIBRARY.z - LIBRARY.width / 2, LIBRARY.z + LIBRARY.width / 2]] : []);
   houses(1, 16, -185, (c) => c > CAFE_Z - 9 && c < CAFE_Z + 9, 5.5, taken(1));
   houses(-1, 16, -185, (c, d) => c - d / 2 < JUNCTION_Z + 5.5 && c + d / 2 > JUNCTION_Z - 5.5, 5.5, taken(-1));
   street = side;
@@ -392,16 +385,30 @@ export function makeWorld() {
       .map(([g, rear]) => [g.x - GABLE_LENGTH - rear, g.x + GAP]);
     houses(s, -12, -76, () => false, 5.5, own);
   }
+
+  // Hver butikk får det ledige huset nærmest sin plass, annenhver side.
+  const chosen = new Map();
+  const place = (shops, inSide, first, step, start) => shops.forEach((type, i) => {
+    const wanted = first - i * step, s = i % 2 ? -start : start;
+    const free = lots.filter((lot) => Boolean(lot.frameOf) === inSide && lot.spans.length && !chosen.has(lot));
+    const same = free.filter((lot) => lot.s === s);
+    const best = (same.length ? same : free).sort((a, b) => Math.abs(a.z - wanted) - Math.abs(b.z - wanted))[0];
+    if (best) chosen.set(best, type);
+  });
+  place(SHOPS.filter((shop) => !SIDE_SHOPS.includes(shop.type)), false, -8, 15.2, 1);
+  place(SHOPS.filter((shop) => SIDE_SHOPS.includes(shop.type)), true, -16, 15, -1);
+  lots.forEach((lot) => lot.finish(chosen.get(lot)));
   street = null;
+  addLibrary(scene, put, new THREE.MeshStandardMaterial({ color: 0xded5c0, roughness: 0.9, map: pattern(96, 64, brick, 14 / 2.4, 6.6 / 0.7) }));
 
   // Liv på fortauet.
-  for (const [z, s] of [[-12, -1], [-52, 1], [-88, -1], [-116, -1]]) {
+  for (const [z, s] of BENCHES) {
     put('benk', soil, 0.45, 0.07, 1.6, s * 5, 0.47, z);
     put('benk', soil, 0.07, 0.4, 1.6, s * 5.24, 0.75, z);
     for (const dz of [-0.7, 0.7]) put('benk', metal, 0.4, 0.45, 0.07, s * 5.02, 0.23, z + dz);
   }
   const red = std(0x8d2a24);
-  for (const [z, s] of [[-24, 1], [-104, 1]]) {
+  for (const [z, s] of POST) {
     put('postkasse', metal, 0.1, 0.8, 0.1, s * 5.1, 0.4, z);
     put('postkasse', red, 0.34, 0.46, 0.42, s * 5.1, 1, z);
     put('postkasse', flat(0xe8c56a), 0.02, 0.04, 0.24, s * 4.92, 1.08, z);
@@ -414,12 +421,13 @@ export function makeWorld() {
   addTrees(scene);
   const stroll = addPeople(scene);
 
-  const unit = new THREE.BoxGeometry(1, 1, 1), dummy = new THREE.Object3D();
-  for (const { name, material, list } of bits.values()) {
-    const mesh = new THREE.InstancedMesh(unit, material, list.length);
+  const shapes = {}, dummy = new THREE.Object3D(), tint = new THREE.Color();
+  for (const { name, material, shape, list } of bits.values()) {
+    const mesh = new THREE.InstancedMesh(shapes[shape] ??= SHAPES[shape](), material, list.length);
     mesh.name = name;
-    list.forEach(([w, h, d, x, y, z, frameOf, tilt], i) => {
-      dummy.rotation.z = tilt;
+    list.forEach(([w, h, d, x, y, z, frameOf, tilt, lean, color], i) => {
+      if (color !== undefined) mesh.setColorAt(i, tint.set(color));
+      dummy.rotation.set(lean, 0, tilt);
       dummy.scale.set(w, h, d);
       dummy.position.set(x, y, z);
       dummy.updateMatrix();
@@ -524,7 +532,7 @@ export function makeWorld() {
     box(house, 0.04, 0.95, 2.4, 0.01, 0.95, 0, flat(0xfaedd2)).name = 'vindu';
     // Liten stripet markise over vinduet.
     for (let i = 0; i < 10; i++) {
-      const slat = box(house, 0.5, 0.04, 0.27, 0.24, 1.66, -1.215 + i * 0.27, i % 2 ? white : cloths[0]);
+      const slat = box(house, 0.5, 0.04, 0.27, 0.24, 1.66, -1.215 + i * 0.27, i % 2 ? gableWhite : gableCloth);
       slat.rotation.z = -0.3;
       slat.name = 'markise';
     }

@@ -1,5 +1,37 @@
 import * as THREE from '../vendor/three.module.js';
 import { MARK, UTURN, ARROWS } from './path.js';
+import { SHOPS } from './shops.js';
+
+// Navnet på butikken, malt på planken over vinduet. Ett bilde per butikktype.
+export function addShopSigns(scene) {
+  const paint = ({ name, board }, ink = '#f3e3bd') => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 72;
+    const g = canvas.getContext('2d');
+    g.fillStyle = `#${board.toString(16).padStart(6, '0')}`;
+    g.fillRect(0, 0, 512, 72);
+    g.fillStyle = ink;
+    g.font = '600 52px Georgia, serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(name, 256, 40, 490);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    return new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+  };
+  const materials = Object.fromEntries(SHOPS.map((shop) => [shop.type, paint(shop)]));
+  const spots = [];
+  scene.traverse((o) => { if (o.name === 'skiltplass') spots.push(o); });
+  const library = scene.getObjectByName('bibliotekskilt');
+  const carved = paint({ name: 'BIBLIOTEK', board: 0xe9e2d0 }, '#3a3128');
+  library.add(new THREE.Mesh(new THREE.PlaneGeometry(library.userData.width, library.userData.width * 72 / 512), carved));
+  for (const spot of spots) {
+    const width = Math.min(2.6, spot.userData.width - 0.2);
+    spot.add(new THREE.Mesh(new THREE.PlaneGeometry(width, width * 72 / 512), materials[spot.userData.type]));
+  }
+}
 
 export function addCafeSign(scene) {
   const canvas = document.createElement('canvas');

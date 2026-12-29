@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, dragPitch, turn, directed, SIGNS, GABLES, MAIN_GABLES, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
-import { paintGables, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
+import { paintGables, addRoadMark, addUturnMark, addArrows, addCafeSign, addShopSigns } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
 
@@ -37,6 +37,7 @@ function start() {
   bike.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   scene.add(bike.group);
   addCafeSign(scene);
+  addShopSigns(scene);
   const read = (el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent });
   paintGables(scene, MAIN_GABLES.map((g, i) => `hovedgavl${i}`), infos.map(read), MAIN_GABLES);
   paintGables(scene, GABLES.map((g, i) => `gavl${i}`), services.map(read), GABLES);
