@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SIGNS, warp, signP, signAt, bikeZ, cameraAt, dragYaw, turn } from '../js/path.js';
+import { SIGNS, warp, signP, signAt, bikeZ, cameraAt, dragYaw, dragPitch, turn } from '../js/path.js';
 
 const yaw = (c) => Math.atan2(c.look[0] - c.pos[0], c.pos[2] - c.look[2]) * 180 / Math.PI;
 
@@ -35,4 +35,18 @@ test('dra for å se seg om, høyst 60 grader', () => {
   assert.equal(dragYaw(4000, 400), -60);
   const c = turn({ pos: [0, 1, 0], look: [0, 1, -4] }, 90);
   assert.ok(Math.abs(c.look[0] - 4) < 1e-9 && Math.abs(c.look[2]) < 1e-9);
+});
+test('drar man ned, ser man opp, innenfor grensene', () => {
+  assert.equal(dragPitch(0, 400), 0);
+  assert.ok(dragPitch(40, 400) > 0 && dragPitch(-40, 400) < 0);
+  assert.equal(dragPitch(4000, 400), 30);
+  assert.equal(dragPitch(-4000, 400), -20);
+});
+test('blikket løftes uten å flytte kameraet eller snu det', () => {
+  const view = { pos: [0, 2, 0], look: [0, 2, -4] };
+  const up = turn(view, 0, 30);
+  assert.deepEqual(up.pos, view.pos);
+  assert.ok(Math.abs(up.look[1] - (2 + 4 * Math.tan(Math.PI / 6))) < 1e-9);
+  assert.ok(Math.abs(up.look[0]) < 1e-9 && Math.abs(up.look[2] + 4) < 1e-9);
+  assert.deepEqual(turn(view, 0).look, view.look);
 });

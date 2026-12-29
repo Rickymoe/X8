@@ -92,9 +92,14 @@ export const directed = (scrolled, reversed) => (reversed ? 1 - scrolled : scrol
 
 // Drar man mot venstre, ser man mot høyre (positiv vinkel).
 export const dragYaw = (dx, width) => Math.max(-60, Math.min(60, -dx / width * 150)) + 0;
-export function turn({ pos, look }, degrees) {
+// Med mus: drar man ned, ser man opp.
+export const dragPitch = (dy, height) => Math.max(-20, Math.min(30, dy / height * 90)) + 0;
+export function turn({ pos, look }, degrees, pitch = 0) {
   const a = degrees * Math.PI / 180, dx = look[0] - pos[0], dz = look[2] - pos[2];
-  return { pos, look: [pos[0] + dx * Math.cos(a) - dz * Math.sin(a), look[1], pos[2] + dx * Math.sin(a) + dz * Math.cos(a)] };
+  const x = dx * Math.cos(a) - dz * Math.sin(a), z = dx * Math.sin(a) + dz * Math.cos(a);
+  const far = Math.hypot(dx, dz);
+  const y = pitch ? pos[1] + far * Math.tan(Math.atan2(look[1] - pos[1], far) + pitch * Math.PI / 180) : look[1];
+  return { pos, look: [pos[0] + x, y, pos[2] + z] };
 }
 export const fovFor = (aspect) => Math.max(58, Math.min(82, 2 * Math.atan(0.4 / aspect) * 180 / Math.PI));
 export const captionAt = (p) => [0.12, 0.32, 0.42, 0.86].filter((limit) => p >= limit).length;
@@ -105,7 +110,9 @@ function orbit(t) {
   const r = mix(4.8, 2.9, t);
   return { pos: [Math.sin(a) * r, mix(1.3, 2.3, t), Math.cos(a) * r], look: [0, mix(0.5, 0.75, t), 0] };
 }
-const saddle = (x, z) => ({ pos: [x, 2.1, z + 1.6], look: [x, 0.9, z - 5] });
+// Blikket fra setet: nesten rett frem, litt ned mot lasten.
+const EYE = 2.1, AIM = 1.5;
+const saddle = (x, z) => ({ pos: [x, EYE, z + 1.6], look: [x, AIM, z - 5] });
 
 export function cameraAt(p) {
   // Rask fra start og myk inn mot slutten, så første hakk merkes.
@@ -155,7 +162,7 @@ export const exitAt = (t, right = false) => curve([[SIDE_START, JUNCTION_Z], [-2
 
 export function rideView({ x, z, heading }) {
   const fx = -Math.sin(heading), fz = -Math.cos(heading);
-  return { pos: [x - fx * 1.6, 2.1, z - fz * 1.6], look: [x + fx * 5, 0.9, z + fz * 5] };
+  return { pos: [x - fx * 1.6, EYE, z - fz * 1.6], look: [x + fx * 5, AIM, z + fz * 5] };
 }
 
 // Omvendt av warp: hvor langt man må scrolle for å stå ved z på hovedgaten.

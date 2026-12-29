@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JUNCTION_Z, turnAt, sideAt, rideView, SIDE_SIGNS } from '../js/path.js';
+import { JUNCTION_Z, turnAt, sideAt, rideView, cameraAt, SIDE_SIGNS } from '../js/path.js';
 import * as THREE from '../vendor/three.module.js';
 import { makeWorld } from '../js/world.js';
 import { makeBike } from '../js/bike.js';
@@ -49,4 +49,10 @@ test('vei og bakke rekker så langt sykkelen og husene i sidegaten går', () => 
     assert.ok(under(x, z)?.point.y > -0.01, `ingen vei ved ${x.toFixed(1)}`);
   }
   assert.ok(under(-85, JUNCTION_Z + 10), 'ingen bakke bak husene');
+});
+test('fra sykkelsetet ser man nesten rett frem, litt ned, i begge gatene', () => {
+  const down = ({ pos, look }) => Math.atan2(pos[1] - look[1], Math.hypot(look[0] - pos[0], look[2] - pos[2])) * 180 / Math.PI;
+  for (const view of [cameraAt(0.6), rideView({ x: -20, z: JUNCTION_Z, heading: Math.PI / 2 })]) {
+    assert.ok(down(view) > 4 && down(view) < 6, down(view));
+  }
 });

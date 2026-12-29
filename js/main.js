@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, GABLES, MAIN_GABLES, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, dragPitch, turn, directed, SIGNS, GABLES, MAIN_GABLES, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
 import { paintGables, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
@@ -63,11 +63,11 @@ function start() {
   let away = null;
   const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 400);
   let shown = null, dirty = true, caption, reading;
-  let grab = null, yawGoal = 0, yaw = 0;
+  let grab = null, yawGoal = 0, yaw = 0, pitchGoal = 0, pitch = 0;
 
   const target = () => warp(directed(progress(scrollY, film.offsetTop, film.offsetHeight, canvas.clientHeight), reversed));
 
-  const release = () => { grab = null; yawGoal = 0; };
+  const release = () => { grab = null; yawGoal = pitchGoal = 0; };
   const startOfFilm = () => (reversed ? film.offsetTop + film.offsetHeight - canvas.clientHeight : film.offsetTop);
   turnButton.addEventListener('click', () => {
     away = { scrollY, z0: bikeZ(shown), began: performance.now() };
@@ -92,7 +92,7 @@ function start() {
     backButton.hidden = true;
     [...services, ...offers].forEach((el) => el.classList.remove('is-on'));
     shown = null;
-    yaw = yawGoal = 0;
+    yaw = yawGoal = pitch = pitchGoal = 0;
     dirty = true;
   }
   // Trykk på U-sving-tegnet: siden scroller selv gjennom svingen.
@@ -144,7 +144,7 @@ function start() {
     const y = name === 'om' ? scrollAt(-SIGNS[0].d) : startOfFilm();
     scrollTo({ top: y, behavior: 'instant' });
     release();
-    yaw = 0;
+    yaw = pitch = 0;
     shown = null;
     dirty = true;
     if (calm.matches) return;
@@ -177,11 +177,14 @@ function start() {
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!away && shown < 0.32) return;
-    grab = e.clientX;
+    // På berøringsskjerm er loddrett drag det samme som å scrolle.
+    grab = { x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (grab !== null) yawGoal = dragYaw(e.clientX - grab, canvas.clientWidth);
+    if (grab === null) return;
+    yawGoal = dragYaw(e.clientX - grab.x, canvas.clientWidth);
+    if (grab.mouse) pitchGoal = dragPitch(e.clientY - grab.y, canvas.clientHeight);
   });
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
@@ -201,7 +204,7 @@ function start() {
   }
 
   function paint(spot, view) {
-    const aimed = turn(view, yaw);
+    const aimed = turn(view, yaw, pitch);
     camera.position.set(...aimed.pos);
     camera.lookAt(...aimed.look);
     bike.group.position.set(spot.x, 0, spot.z);
@@ -249,6 +252,7 @@ function start() {
     const goal = t < 1 ? 0 : directed(progress(scrollY, film.offsetTop, film.offsetHeight, canvas.clientHeight), reversed);
     const next = shown === null || calm.matches ? goal : shown + (goal - shown) * 0.14;
     yaw += (yawGoal - yaw) * 0.15;
+    pitch += (pitchGoal - pitch) * 0.15;
     shown = next;
     // Ved enden av returen svinger sykkelen selv ut på hovedgaten.
     if (!away.leaving && goal > 0.997 && next > 0.99) {
@@ -307,9 +311,11 @@ function start() {
     else if (shown === null || Math.abs(goal - shown) > 0.15 || Math.abs(goal - shown) < 0.0004) next = goal;
     else next = shown + (goal - shown) * 0.14;
     const nextYaw = calm.matches || Math.abs(yawGoal - yaw) < 0.05 ? yawGoal : yaw + (yawGoal - yaw) * 0.15;
-    if (next === shown && nextYaw === yaw && !dirty) return;
+    const nextPitch = calm.matches || Math.abs(pitchGoal - pitch) < 0.05 ? pitchGoal : pitch + (pitchGoal - pitch) * 0.15;
+    if (next === shown && nextYaw === yaw && nextPitch === pitch && !dirty) return;
     shown = next;
     yaw = nextYaw;
+    pitch = nextPitch;
     dirty = false;
     draw(shown);
     placeButton(shown);
