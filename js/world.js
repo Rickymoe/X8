@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { END_Z, PARK_X, JUNCTION_Z, MARK, GABLES, MAIN_GABLES, BACK_SIGNS, GAP, GABLE_LENGTH, YAW, TEXT_AT, SIDE_LAMPS } from './path.js';
 import { makeBike } from './bike.js';
+import { addPeople } from './people.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
 // Himmelen: lys ved horisonten, dyp blå øverst.
@@ -411,6 +412,7 @@ export function makeWorld() {
   scene.add(parked);
 
   addTrees(scene);
+  const stroll = addPeople(scene);
 
   const unit = new THREE.BoxGeometry(1, 1, 1), dummy = new THREE.Object3D();
   for (const { name, material, list } of bits.values()) {
@@ -644,7 +646,7 @@ export function makeWorld() {
     if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
     if (o.isMesh && o.material.isMeshBasicMaterial) o.castShadow = false;
   });
-  scene.userData = { sun };
+  scene.userData = { sun, walk: stroll };
   return scene;
 }
 

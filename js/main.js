@@ -292,6 +292,7 @@ function start() {
   function frame() {
     if (root.classList.contains('is-static')) return;
     requestAnimationFrame(frame);
+    if (!calm.matches) scene.userData.walk(performance.now() / 1000);
     if (flying) return flyFrame();
     if (away) return sideFrame();
     const goal = target();
@@ -305,6 +306,8 @@ function start() {
       // På smale skjermer blir skiltet lite, så teksten vises også i en boks.
       infos.forEach((el, k) => el.classList.toggle('is-on', (calm.matches || camera.aspect < 0.8) && k === sign));
     }
+    // Folk går, så bildet tegnes hele tiden. Med redusert bevegelse står de stille.
+    if (!calm.matches) dirty = true;
     let next;
     if (calm.matches) next = sign < 0 ? STILLS[i] : signP(sign);
     // Direkte ved første bilde og ved hopp, ellers glattet.
