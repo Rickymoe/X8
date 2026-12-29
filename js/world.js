@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { END_Z, PARK_X, JUNCTION_Z, MARK, GABLES, MAIN_GABLES, GAP, GABLE_LENGTH, YAW, TEXT_AT, SIDE_LAMPS } from './path.js';
+import { END_Z, PARK_X, JUNCTION_Z, MARK, GABLES, MAIN_GABLES, BACK_SIGNS, GAP, GABLE_LENGTH, YAW, TEXT_AT, SIDE_LAMPS } from './path.js';
 import { makeBike } from './bike.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
@@ -71,6 +71,25 @@ function skyTexture() {
   return texture;
 }
 
+// Brostein: forskjøvne rader med mørke fuger, runde kanter og litt ulik tone per stein.
+const cobbles = (x, y) => {
+  const row = Math.floor(y / 16), shifted = x + (row % 2) * 16;
+  const column = Math.floor(shifted / 32) % 4, dx = shifted % 32, dy = y % 16;
+  const edge = Math.min(dx, 31 - dx, dy, 15 - dy);
+  if (edge < 1) return 105;
+  const tone = 190 + hash(column + 1, row + 7) * 55 + (hash(x, y) - 0.5) * 24;
+  return Math.round(Math.max(105, Math.min(255, tone - Math.max(0, 4 - edge) * 16)));
+};
+
+// Fortau: lyse heller med to striper av mørk småstein, på tvers av bredden (x).
+const slabs = (x, y) => {
+  const stripe = (x >= 30 && x < 40) || (x >= 88 && x < 98);
+  if (stripe) return x % 5 === 0 || y % 8 === 0 ? 95 : 135 + hash(x >> 2, y >> 3) * 40;
+  const column = x < 30 ? 0 : x < 88 ? 1 : 2, shifted = y + column * 21;
+  if (shifted % 64 < 1 || x === 29 || x === 40 || x === 87 || x === 98) return 160;
+  return Math.round(218 + hash(column + 3, Math.floor(shifted / 64) % 2) * 25 + (hash(x, y) - 0.5) * 18);
+};
+
 // Rund, myk flekk laget i kode, brukt til skyene.
 function glowTexture() {
   const n = 64, data = new Uint8Array(n * n * 4);
@@ -82,6 +101,74 @@ function glowTexture() {
   texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+// Der det kan stå trær: langs kantsteinen, unna gavltekster, lykter og krysset.
+function treeSpots() {
+  const spots = [];
+  for (const s of [-1, 1]) {
+    for (let z = 2; z > -130; z -= 7) {
+      if (Math.abs(z - JUNCTION_Z) < 10) continue;
+      if (MAIN_GABLES.some((g) => Math.sign(g.x) === s && z > g.z - 2 && z < g.z + 15)) continue;
+      // Lyktene står annenhver side hver 14. meter.
+      const lamp = Math.round((6 - z) / 14);
+      if ((lamp % 2 ? 1 : -1) === s && Math.abs(z - (6 - lamp * 14)) < 2) continue;
+      spots.push([3.75 * s, z]);
+    }
+    for (let x = -9; x > -76; x -= 3.5) {
+      const near = (g) => Math.sign(g.z - JUNCTION_Z) === s;
+      if (GABLES.some((g) => near(g) && x > g.x - 2 && x < g.x + 13)) continue;
+      if (BACK_SIGNS.some((b) => near(b) && x < b.x + 2 && x > b.x - 13)) continue;
+      spots.push([x, JUNCTION_Z + 3.75 * s]);
+    }
+  }
+  return spots;
+}
+
+// Trær: stamme med greiner, jord rundt og mange små blader i tre grønntoner.
+function addTrees(scene) {
+  let n = 11;
+  const random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const spots = treeSpots(), dummy = new THREE.Object3D();
+  const many = (name, geometry, color, count) => {
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true }), count);
+    mesh.name = name;
+    scene.add(mesh);
+    return mesh;
+  };
+  const place = (mesh, i, x, y, z, sx, sy, sz, rx = 0, rz = 0) => {
+    dummy.position.set(x, y, z);
+    dummy.scale.set(sx, sy, sz);
+    dummy.rotation.set(rx, random() * Math.PI, rz);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  };
+  const wood = new THREE.CylinderGeometry(0.7, 1, 1, 7);
+  const trunks = many('stamme', wood, 0x6b5340, spots.length), branches = many('greiner', wood, 0x6b5340, spots.length * 4);
+  const soil = many('jord', new THREE.BoxGeometry(1, 1, 1), 0xa98c62, spots.length);
+  const leaf = new THREE.TetrahedronGeometry(1), each = 130;
+  const crowns = [0x4f8f34, 0x6aab3c, 0x3f7a30].map((color) => many('løv', leaf, color, spots.length * each));
+  spots.forEach(([x, z], t) => {
+    place(trunks, t, x, 1.5, z, 0.17, 3, 0.17);
+    dummy.rotation.set(0, 0, 0);
+    dummy.position.set(x, 0.035, z);
+    dummy.scale.set(0.9, 0.012, 0.9);
+    dummy.updateMatrix();
+    soil.setMatrixAt(t, dummy.matrix);
+    for (let b = 0; b < 4; b++) {
+      const a = (b / 4) * Math.PI * 2, lean = 0.55;
+      place(branches, t * 4 + b, x + Math.cos(a) * 0.35, 3.3, z + Math.sin(a) * 0.35, 0.07, 1.3, 0.07, Math.sin(a) * lean, -Math.cos(a) * lean);
+    }
+    const size = 0.85 + random() * 0.3;
+    crowns.forEach((crown, c) => {
+      for (let k = 0; k < each; k++) {
+        // Jevnt fordelt i en litt flattrykt kule.
+        const u = random() * 2 - 1, a = random() * Math.PI * 2, r = Math.cbrt(random()) * size, q = Math.sqrt(1 - u * u);
+        const leafSize = 0.13 + random() * 0.09;
+        place(crown, t * each + k, x + q * Math.cos(a) * r * 1.5, 4.3 + u * r * 1.2 + (c - 1) * 0.15, z + q * Math.sin(a) * r * 1.5, leafSize, leafSize * 0.5, leafSize, random() * 2, random() * 2);
+      }
+    });
+  });
 }
 
 export function makeWorld() {
@@ -113,13 +200,35 @@ export function makeWorld() {
 
   const length = 220, mid = -80;
   box(scene, 130, 0.2, length, -35, -0.16, mid, std(0x8a8477));
-  const road = new THREE.MeshStandardMaterial({ color: 0x6b6e74, roughness: 0.95, map: pattern(128, 128, grain, 1.5, 55) });
-  box(scene, 6, 0.1, length, 0, -0.05, mid, road).name = 'veibane';
-  const paving = std(0xb5ac9d), kerb = std(0xd6cfc2);
-  const run = (s, from, to) => {
-    box(scene, 2.5, 0.12, from - to, 4.25 * s, -0.03, (from + to) / 2, paving);
-    box(scene, 0.14, 0.14, from - to, 3.05 * s, -0.02, (from + to) / 2, kerb);
+  // Veien legges i strekk: brostein, med asfalt der det er malt i veien.
+  // turned: strekket går langs x, i sidegaten.
+  const surface = (name, length, x, z, turned) => {
+    const stone = name === 'brostein';
+    const map = stone ? pattern(128, 128, cobbles, 6 / 1.2, length / 1.2) : pattern(128, 128, grain, 1.5, length / 4);
+    map.anisotropy = 8;
+    const material = new THREE.MeshStandardMaterial({ color: stone ? 0x9d9c97 : 0x6b6e74, roughness: 0.95, map });
+    if (stone) Object.assign(material, { bumpMap: map, bumpScale: 2 });
+    const mesh = box(scene, 6, 0.1, length, x, -0.05, z, material);
+    mesh.rotation.y = turned ? Math.PI / 2 : 0;
+    mesh.name = name;
   };
+  const along = (name, from, to) => surface(name, from - to, 0, (from + to) / 2);
+  along('brostein', mid + length / 2, JUNCTION_Z + 12);
+  along('veibane', JUNCTION_Z + 12, JUNCTION_Z - 6);
+  along('brostein', JUNCTION_Z - 6, mid - length / 2);
+  const kerb = std(0xd6cfc2);
+  // Et strekk fortau med kantstein. turned: strekket går langs x, i sidegaten.
+  const walk = (s, length, x, z, turned) => {
+    const map = pattern(128, 128, slabs, 1, length / 2.4);
+    map.anisotropy = 8;
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.rotation.y = turned ? Math.PI / 2 : 0;
+    box(group, 2.5, 0.12, length, 4.25 * s, -0.03, 0, new THREE.MeshStandardMaterial({ color: 0xc9c1b2, roughness: 0.95, map })).name = 'fortau';
+    box(group, 0.14, 0.14, length, 3.05 * s, -0.02, 0, kerb);
+    scene.add(group);
+  };
+  const run = (s, from, to) => walk(s, from - to, 0, (from + to) / 2);
   run(1, mid + length / 2, mid - length / 2);
   run(-1, mid + length / 2, JUNCTION_Z + 3);
   run(-1, JUNCTION_Z - 3, mid - length / 2);
@@ -127,7 +236,9 @@ export function makeWorld() {
   for (let i = 0; i < 49; i++) {
     const z = 14 - i * 4, place = new THREE.Matrix4().makeTranslation(-1.6, 0.006, z);
     // Ingen stripe tvers gjennom veimerkingen.
-    if (Math.abs(z - MARK.z) < MARK.length / 2 + 1 || Math.abs(z - JUNCTION_Z) < 4) place.scale(new THREE.Vector3(0, 0, 0));
+    // Bare asfalten har stripe.
+    const paved = z < JUNCTION_Z + 11 && z > JUNCTION_Z - 5;
+    if (!paved || Math.abs(z - MARK.z) < MARK.length / 2 + 1 || Math.abs(z - JUNCTION_Z) < 4) place.scale(new THREE.Vector3(0, 0, 0));
     stripes.setMatrixAt(i, place);
   }
   scene.add(stripes);
@@ -299,6 +410,8 @@ export function makeWorld() {
   parked.rotation.y = 0.12;
   scene.add(parked);
 
+  addTrees(scene);
+
   const unit = new THREE.BoxGeometry(1, 1, 1), dummy = new THREE.Object3D();
   for (const { name, material, list } of bits.values()) {
     const mesh = new THREE.InstancedMesh(unit, material, list.length);
@@ -323,12 +436,10 @@ export function makeWorld() {
   }
 
   // Sidegaten: vei, fortau og lykter. Skiltene settes opp i signs.js.
-  const asphalt = new THREE.MeshStandardMaterial({ color: 0x6b6e74, roughness: 0.95, map: pattern(128, 128, grain, 12, 1.5) });
-  box(scene, 75, 0.1, 6, -40.5, -0.05, JUNCTION_Z, asphalt);
-  for (const s of [-1, 1]) {
-    box(scene, 72.5, 0.12, 2.5, -41.75, -0.031, JUNCTION_Z + 4.25 * s, paving);
-    box(scene, 72.5, 0.14, 0.14, -41.75, -0.021, JUNCTION_Z + 3.05 * s, kerb);
+  for (const [name, from, to] of [['veibane', -3, -10], ['brostein', -10, -58], ['veibane', -58, -78]]) {
+    surface(name, from - to, (from + to) / 2, JUNCTION_Z, true);
   }
+  for (const s of [-1, 1]) walk(s, 72.5, -41.75, JUNCTION_Z, true);
   for (const [x, s] of SIDE_LAMPS) {
     const z = JUNCTION_Z + 3.6 * s;
     box(scene, 0.12, 3.4, 0.12, x, 1.7, z, iron);

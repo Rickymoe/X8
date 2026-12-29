@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { makeWorld } from '../js/world.js';
+import { JUNCTION_Z, MARK, UTURN, ARROWS, GABLES, MAIN_GABLES, BACK_SIGNS } from '../js/path.js';
 
 const scene = makeWorld();
 const all = (match) => { const hits = []; scene.traverse((o) => match(o) && hits.push(o)); return hits; };
@@ -53,4 +54,45 @@ test('butikkfasader med markiser og varer i vinduene, i begge gatene', () => {
   }
   assert.ok(places('butikkvindu').length >= 20);
   assert.ok(places('varer').length >= 200);
+});
+test('brostein i gatene, asfalt i krysset og ved U-svingen', () => {
+  scene.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const under = (x, z) => {
+    ray.set(new THREE.Vector3(x, 0.5, z), new THREE.Vector3(0, -1, 0));
+    return ray.intersectObjects(all((o) => o.name === 'brostein' || o.name === 'veibane'), false)[0]?.object.name;
+  };
+  for (const [x, z] of [[0, 0], [1, -20], [-1, -100], [0, -150], [-20, JUNCTION_Z], [-45, JUNCTION_Z + 1]]) assert.equal(under(x, z), 'brostein', `${x} ${z}`);
+  for (const at of [MARK, UTURN, ARROWS.kafe, ARROWS.start]) assert.equal(under(at.x, at.z), 'veibane', `${at.x} ${at.z}`);
+  const stone = all((o) => o.name === 'brostein')[0].material;
+  assert.ok(stone.map && stone.bumpMap);
+});
+test('fortauet har heller med småsteinstriper, i begge gatene', () => {
+  scene.updateMatrixWorld(true);
+  const walks = all((o) => o.name === 'fortau'), ray = new THREE.Raycaster();
+  for (const [x, z] of [[4.25, -20], [-4.25, -100], [-30, JUNCTION_Z + 4.25], [-30, JUNCTION_Z - 4.25]]) {
+    ray.set(new THREE.Vector3(x, 0.5, z), new THREE.Vector3(0, -1, 0));
+    assert.ok(ray.intersectObjects(walks, false).length, `${x} ${z}`);
+  }
+  assert.ok(walks.every((w) => w.material.map));
+});
+test('trær langs gatene, uten å skjule gavltekster, lykter eller krysset', () => {
+  scene.updateMatrixWorld(true);
+  const trunks = all((o) => o.name === 'stamme').flatMap((o) => Array.from({ length: o.count }, (_, i) => {
+    const m = new THREE.Matrix4();
+    o.getMatrixAt(i, m);
+    return new THREE.Vector3().setFromMatrixPosition(m.premultiply(o.matrixWorld));
+  }));
+  const main = trunks.filter((t) => Math.abs(t.x) < 5.5), side = trunks.filter((t) => t.x < -6);
+  assert.ok(main.length >= 16, main.length);
+  assert.ok(main.some((t) => t.x > 0) && main.some((t) => t.x < 0));
+  assert.ok(side.length >= 2, side.length);
+  for (const t of trunks) assert.ok(!(Math.abs(t.z - JUNCTION_Z) < 8 && Math.abs(t.x) < 8), 'i krysset');
+  for (const g of MAIN_GABLES) assert.ok(!main.some((t) => Math.sign(t.x) === Math.sign(g.x) && t.z > g.z - 1 && t.z < g.z + 14), `foran ${g.z}`);
+  const along = (t, s) => Math.sign(t.z - JUNCTION_Z) === s;
+  for (const g of GABLES) assert.ok(!side.some((t) => along(t, Math.sign(g.z - JUNCTION_Z)) && t.x > g.x - 1 && t.x < g.x + 12), `foran ${g.x}`);
+  for (const b of BACK_SIGNS) assert.ok(!side.some((t) => along(t, Math.sign(b.z - JUNCTION_Z)) && t.x < b.x + 1 && t.x > b.x - 12), `foran bakgavl ${b.x}`);
+  for (let z = 6, i = 0; z > -170; z -= 14, i++) assert.ok(!main.some((t) => Math.sign(t.x) === (i % 2 ? 1 : -1) && Math.abs(t.z - z) < 1.5), `i lykten ${z}`);
+  const leaves = all((o) => o.name === 'løv').reduce((n, o) => n + o.count, 0);
+  assert.ok(leaves > 3000, leaves);
 });
