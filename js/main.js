@@ -31,7 +31,7 @@ function start() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
+  renderer.toneMappingExposure = 1;
   const scene = makeWorld();
   const bike = makeBike();
   bike.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -61,7 +61,7 @@ function start() {
   const tip = new THREE.Vector3();
   // Når man er inne i sidegaten: hvor man kom fra, og hvor langt svingen har kommet.
   let away = null;
-  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 160);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 400);
   let shown = null, dirty = true, caption, reading;
   let grab = null, yawGoal = 0, yaw = 0;
 

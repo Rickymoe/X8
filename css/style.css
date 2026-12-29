@@ -1,4 +1,4 @@
-:root { color-scheme: dark; --gold: #BD8B3B; --ice: #d2e1eb; --bg: #1b2440; }
+:root { color-scheme: dark; --gold: #BD8B3B; --ice: #d2e1eb; --bg: #16324f; }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--bg); color: var(--ice); font: 17px/1.55 system-ui, sans-serif; }
 .film { height: 1200svh; }
