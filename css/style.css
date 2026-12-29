@@ -69,3 +69,11 @@ canvas.is-faded { opacity: 0; }
 .logo { padding: 6px 12px; }
 .menu { left: 16px; top: 72px; gap: 4px; }
 .menu button { padding: 6px 12px; }
+
+/* Mens filene hentes og gaten bygges. */
+.loading { position: absolute; top: 42%; left: 0; right: 0; margin: 0; text-align: center; opacity: .75; pointer-events: none; animation: puls 1.4s ease-in-out infinite alternate; }
+@keyframes puls { to { opacity: .3; } }
+.is-ready .loading, .is-static .loading { display: none; }
+.hint .touch { display: none; }
+@media (pointer: coarse) { .hint .mouse { display: none; } .hint .touch { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .loading { animation: none; } }

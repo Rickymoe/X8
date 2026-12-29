@@ -7,11 +7,21 @@
   <title>Turen · X8</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="modulepreload" href="vendor/three.core.js">
+  <link rel="modulepreload" href="vendor/three.module.js">
+  <link rel="modulepreload" href="js/path.js">
+  <link rel="modulepreload" href="js/signs.js">
+  <link rel="modulepreload" href="js/bike.js">
+  <link rel="modulepreload" href="js/world.js">
+  <link rel="modulepreload" href="js/people.js">
+  <link rel="modulepreload" href="js/shops.js">
+  <link rel="modulepreload" href="js/library.js">
 </head>
 <body>
   <main class="film">
     <div class="stage">
       <canvas aria-label="En sykkeltur gjennom en sommergate til en kafé" role="img"></canvas>
+      <p class="loading" role="status">Gaten bygges …</p>
       <button type="button" class="turn" hidden>
         <span class="only-read">Sving til Tjenester</span>
         <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M5 3l14 9-6.2 1.2 3.6 6.6-3 1.6-3.5-6.7L5 19z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
@@ -40,7 +50,7 @@
       <section class="scene is-on" data-i="0">
         <h1>Turen</h1>
         <p>En sykkel, en stille gate og sommer i lufta.</p>
-        <p class="hint">Scroll for å ta den ↓ Dra for å se deg om.</p>
+        <p class="hint"><span class="mouse">Scroll for å ta den ↓ Dra for å se deg om.</span><span class="touch">Dra fingeren nedover for å sykle. Dra sidelengs for å se deg om.</span></p>
       </section>
       <section class="scene" data-i="1"><h2>Rundt sykkelen</h2><p>Messingfarget ramme, lærsete og lasten klar.</p></section>
       <section class="scene" data-i="2"><h2>Opp i setet</h2><p>Hendene på styret. Gaten ligger foran deg.</p></section>

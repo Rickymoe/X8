@@ -322,6 +322,7 @@ function start() {
     pitch = nextPitch;
     dirty = false;
     draw(shown);
+    root.classList.add('is-ready');
     placeButton(shown);
   }
 
@@ -331,7 +332,6 @@ function start() {
   if (reversed) {
     // Turen begynner nederst på siden, så fingeren kan dras nedover.
     root.classList.add('is-reversed');
-    document.querySelector('.hint').textContent = 'Dra fingeren nedover for å sykle. Dra sidelengs for å se deg om.';
     const toStart = () => {
       if (scrollY === 0) scrollTo({ top: film.offsetTop + film.offsetHeight - canvas.clientHeight, behavior: 'instant' });
     };
