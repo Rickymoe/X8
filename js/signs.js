@@ -1,57 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { SIDE_SIGNS, BACK_SIGNS, MARK, UTURN, ARROWS } from './path.js';
-
-// Teksten tegnes på et lerret og legges på skiltet. Kilden er HTML-en.
-function face(title, body) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 780;
-  canvas.height = 510;
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#f3e2bd';
-  g.fillRect(0, 0, 780, 510);
-  g.fillStyle = '#8a6328';
-  g.fillRect(0, 0, 780, 18);
-  g.fillStyle = '#1b2440';
-  g.font = '700 96px system-ui, sans-serif';
-  g.fillText(title, 48, 130);
-  g.font = '68px system-ui, sans-serif';
-  let line = '', y = 250;
-  for (const word of body.split(' ')) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && g.measureText(next).width > 690) {
-      g.fillText(line, 48, y);
-      line = word;
-      y += 86;
-    } else line = next;
-  }
-  g.fillText(line, 48, y);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-export function addSigns(scene, texts, places, facing = 0) {
-  const iron = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8 });
-  return places.map(({ x, z }, i) => {
-    const sign = new THREE.Group();
-    sign.position.set(x, 0, z);
-    sign.rotation.y = facing;
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.96),
-      new THREE.MeshBasicMaterial({ map: face(texts[i].title, texts[i].body), fog: false, toneMapped: false }));
-    board.position.set(0, 1.75, 0.04);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.06, 0.06), iron);
-    back.position.y = 1.75;
-    sign.add(back, board);
-    for (const side of [-1.1, 1.1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.9, 0.07), iron);
-      post.position.set(side, 0.45, 0);
-      sign.add(post);
-    }
-    scene.add(sign);
-    return sign;
-  });
-}
+import { MARK, UTURN, ARROWS } from './path.js';
 
 export function addCafeSign(scene) {
   const canvas = document.createElement('canvas');
@@ -76,7 +24,6 @@ export function addCafeSign(scene) {
   cafe.add(board);
 }
 
-export const addBackSigns = (scene, texts) => addSigns(scene, texts, BACK_SIGNS, -Math.PI / 2);
 
 // Maling på asfalten. draw tegner på et lerret der toppen peker fremover.
 function paintOnRoad(scene, { x, z, width, length }, draw) {
@@ -152,7 +99,7 @@ export function addUturnMark(scene) {
 }
 
 // Tekst malt rett på mursteinen, én gavl per tekst.
-export function paintGables(scene, names, texts, places) {
+export function paintGables(scene, names, texts, places, spot = 'veggplass') {
   texts.forEach(({ title, body }, i) => {
     const canvas = document.createElement('canvas');
     canvas.width = 640;
@@ -181,6 +128,6 @@ export function paintGables(scene, names, texts, places) {
     const paint = new THREE.Mesh(new THREE.PlaneGeometry(width, width * canvas.height / canvas.width),
       new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
     paint.rotation.y = Math.PI / 2;
-    scene.getObjectByName(`${names}${i}`).getObjectByName('veggplass').add(paint);
+    scene.getObjectByName(names[i]).getObjectByName(spot).add(paint);
   });
 }

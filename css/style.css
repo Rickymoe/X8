@@ -49,7 +49,7 @@ h3 { font-size: 1.3rem; margin-bottom: 4px; color: var(--gold); }
 @keyframes point { 50% { transform: translate(-6px, -6px); } }
 .turn:focus-visible, .back:focus-visible { outline: 3px solid var(--ice); outline-offset: 3px; }
 .back { right: 16px; top: 16px; }
-.film.is-side { height: 1100svh; }
+.film.is-side { height: 1600svh; }
 @media (prefers-reduced-motion: reduce) { .turn svg { animation: none; } }
 .is-static .turn, .is-static .back { display: none; }
 canvas { transition: opacity .5s; }

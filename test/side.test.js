@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JUNCTION_Z, turnAt, sideAt, rideView, SIDE_SIGNS } from '../js/path.js';
+import * as THREE from '../vendor/three.module.js';
 import { makeWorld } from '../js/world.js';
 import { makeBike } from '../js/bike.js';
 
@@ -37,4 +38,15 @@ test('lastesykkel med tre hjul, kopper og wienerbrød', () => {
   const { group, wheels } = makeBike();
   assert.equal(wheels.length, 3);
   for (const name of ['lad', 'kopp', 'wienerbrød']) assert.ok(group.getObjectByName(name), name);
+});
+test('vei og bakke rekker så langt sykkelen og husene i sidegaten går', () => {
+  const scene = makeWorld();
+  scene.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+  const under = (x, z) => ray.set(new THREE.Vector3(x, 0.5, z), down) ?? ray.intersectObjects(scene.children.filter((o) => o.isMesh), false)[0];
+  for (let i = 0; i <= 100; i++) {
+    const { x, z } = sideAt(i / 100);
+    assert.ok(under(x, z)?.point.y > -0.01, `ingen vei ved ${x.toFixed(1)}`);
+  }
+  assert.ok(under(-85, JUNCTION_Z + 10), 'ingen bakke bak husene');
 });

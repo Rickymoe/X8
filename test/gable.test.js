@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GABLES, MAIN_GABLES, GAP, FRONT, JUNCTION_Z, SIDE_SIGNS, SIGNS, SIDE_LAMPS } from '../js/path.js';
+import { GABLES, MAIN_GABLES, GAP, FRONT, JUNCTION_Z, SIDE_SIGNS, SIGNS, SIDE_LAMPS, BACK_SIGNS, GABLE_LENGTH } from '../js/path.js';
 import { makeWorld } from '../js/world.js';
 
 const inner = (offset, g) => offset - (g.width / 2) * Math.cos(g.yaw);
@@ -57,4 +57,57 @@ test('ingen lykt står foran teksten på en gavl', () => {
     // Enten bak fasaden, eller så tidlig at man har passert den.
     assert.ok(x < g.x - 3 || x > -8, `lykt ${x} foran gavl ${g.x}`);
   }
+});
+test('returtekstene står på baksiden av Te og Kaffe, mot den som kommer tilbake', () => {
+  const scene = makeWorld();
+  scene.updateMatrixWorld(true);
+  [1, 0].forEach((gavl, i) => {
+    const spot = scene.getObjectByName(`gavl${gavl}`).getObjectByName('bakplass');
+    assert.ok(spot, `bakplass på gavl${gavl}`);
+    const at = spot.getWorldPosition(spot.position.clone());
+    assert.ok(Math.abs(at.x - BACK_SIGNS[i].x) < 0.2 && Math.abs(at.z - BACK_SIGNS[i].z) < 0.2, `${at.x} ${at.z}`);
+    // Teksten vender mot den som sykler mot +x, altså mot -x.
+    // Teksten legges mot spotens +x.
+    assert.ok(spot.localToWorld(spot.position.clone().set(1, 0, 0)).x < at.x);
+  });
+});
+test('bak disse gavlene er det åpent', () => {
+  const scene = makeWorld();
+  scene.updateMatrixWorld(true);
+  const walls = [];
+  scene.traverse((o) => { if (o.name === 'fasade') walls.push(o); });
+  for (const b of BACK_SIGNS) for (let before = 0.5; before < 6; before += 0.5) {
+    const open = walls.every((w) => {
+      w.geometry.computeBoundingBox();
+      return !w.geometry.boundingBox.containsPoint(w.worldToLocal(w.position.clone().set(b.x - before, 1.5, JUNCTION_Z + Math.sign(b.z - JUNCTION_Z) * (FRONT + 1))));
+    });
+    assert.ok(open, `${b.x} -${before}`);
+  }
+});
+test('husrekken fortsetter på begge sider av hver gavl i sidegaten', () => {
+  const scene = makeWorld();
+  scene.updateMatrixWorld(true);
+  const walls = [];
+  scene.traverse((o) => { if (o.name === 'fasade') walls.push(o); });
+  const house = (x, z) => walls.some((w) => {
+    w.geometry.computeBoundingBox();
+    return w.geometry.boundingBox.containsPoint(w.worldToLocal(w.position.clone().set(x, 1.5, z)));
+  });
+  GABLES.forEach((g, i) => {
+    const z = JUNCTION_Z + Math.sign(g.z - JUNCTION_Z) * (FRONT + 1);
+    const within = (from, to) => { for (let x = from; x > to; x -= 0.25) if (house(x, z)) return true; return false; };
+    // Foran glipen, og bak gavlhuset (etter bakgavlens glipe på Kaffe og Te).
+    assert.ok(within(g.x + GAP + 4, g.x + GAP), `ingen hus foran ${g.x}`);
+    const rear = g.x - GABLE_LENGTH - (i < 2 ? GAP : 0);
+    assert.ok(within(rear, rear - 4), `ingen hus bak ${g.x}`);
+  });
+});
+test('sidegaten har bare én husrekke, som hovedveien', () => {
+  const scene = makeWorld();
+  scene.updateMatrixWorld(true);
+  scene.getObjectByName('sidegate').traverse((o) => {
+    if (o.name !== 'fasade') return;
+    const at = o.getWorldPosition(o.position.clone());
+    assert.ok(Math.abs(at.z - JUNCTION_Z) < 10, `hus i andre rekke ved ${at.x.toFixed(1)}`);
+  });
 });

@@ -14,15 +14,14 @@ export const SIGNS = [[38.5, 2.3], [67.5, -2.3], [95.5, 2.3]].map(([d, x]) => ({
 // Scrollen fordeles tettere der det går sakte: ved skiltene, i starten og i slutten.
 // Krysset der Tjenester går ut til venstre.
 export const JUNCTION_Z = -57;
-export const SIDE_SIGNS = [-16, -23, -30, -37].map((x, i) => ({ x, z: JUNCTION_Z + (i % 2 ? -2.3 : 2.3) }));
+export const SIDE_SIGNS = [-22, -35, -48, -61].map((x, i) => ({ x, z: JUNCTION_Z + (i % 2 ? -2.3 : 2.3) }));
 // På vei tilbake byttes skiltene ut med to nye.
-export const BACK_SIGNS = [[-30, -2.3], [-21.5, 2.3]].map(([x, z]) => ({ x, z: JUNCTION_Z + z }));
 export const EXIT_Z = JUNCTION_Z - 8;
 // Veimerkingen man trykker på for å svinge.
 export const MARK = { x: -1.55, z: JUNCTION_Z + 7, width: 2.4, length: 6 };
 export const canTurn = (p) => p >= 0.42 && bikeZ(p) - MARK.z > 2 && bikeZ(p) - MARK.z < 18;
 // U-sving-tegnet i enden av sidegaten.
-export const UTURN = { x: -40.5, z: JUNCTION_Z, width: 2.6, length: 5 };
+export const UTURN = { x: -64.5, z: JUNCTION_Z, width: 2.6, length: 5 };
 // Pilene i T-krysset, sett på vei tilbake fra sidegaten.
 export const ARROWS = {
   kafe: { x: -2, z: JUNCTION_Z - 1.5, width: 2.2, length: 6 },
@@ -38,13 +37,17 @@ export const GABLES = SIDE_SIGNS.map(({ x }, i) => {
   return { x, z: JUNCTION_Z + side * gableOffset(width), yaw: YAW * side, width, height: 5 };
 });
 // Hovedgaten: gavlen står litt forbi lesestedet, så hele veggen synes.
+// Returtekstene males på baksiden av Te og Kaffe, som ligger åpne mot glipen bak.
+export const BACK_SIGNS = [GABLES[1], GABLES[0]].map(({ x, z, yaw, width, height }) => ({
+  x: x - GABLE_LENGTH * Math.cos(yaw), z: z + GABLE_LENGTH * Math.sin(yaw), yaw, width, height,
+}));
 export const MAIN_GABLES = SIGNS.map(({ x, z }) => {
   const side = Math.sign(x), width = 4;
   return { x: side * gableOffset(width), z: z - 5, yaw: -Math.PI / 2 - side * YAW, width, height: 5 };
 });
 // Lyktene i sidegaten: [x, side].
-export const SIDE_LAMPS = [[-7, -1], [-36, 1], [-44, -1]];
-const SIDE_START = -8, SIDE_END = -43, LANE = 1.2;
+export const SIDE_LAMPS = [[-7, -1], [-60, 1], [-70, -1]];
+const SIDE_START = -8, SIDE_END = -67, LANE = 1.2;
 // Andeler av scrollen i sidegaten: ut, U-sving, tilbake.
 const TURN_IN = 0.42, TURN_OUT = 0.66;
 
@@ -120,14 +123,14 @@ export function cameraAt(p) {
 function sidePos(u) {
   if (u < TURN_IN) {
     const x = mix(SIDE_START, SIDE_END, u / TURN_IN);
-    return [x, JUNCTION_Z - LANE * smooth(-39, SIDE_END, x)];
+    return [x, JUNCTION_Z - LANE * smooth(SIDE_END + 4, SIDE_END, x)];
   }
   if (u <= TURN_OUT) {
     const a = Math.PI * (u - TURN_IN) / (TURN_OUT - TURN_IN);
     return [SIDE_END - LANE * Math.sin(a), JUNCTION_Z - LANE * Math.cos(a)];
   }
   const x = mix(SIDE_END, SIDE_START, (u - TURN_OUT) / (1 - TURN_OUT));
-  return [x, JUNCTION_Z + LANE * (1 - smooth(SIDE_END, -35, x))];
+  return [x, JUNCTION_Z + LANE * (1 - smooth(SIDE_END, SIDE_END + 8, x))];
 }
 export const returning = (u) => u > (TURN_IN + TURN_OUT) / 2;
 export function sideAt(u) {

@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, GABLES, MAIN_GABLES, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
-import { paintGables, addBackSigns, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
+import { paintGables, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
 
@@ -38,9 +38,9 @@ function start() {
   scene.add(bike.group);
   addCafeSign(scene);
   const read = (el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent });
-  paintGables(scene, 'hovedgavl', infos.map(read), MAIN_GABLES);
-  paintGables(scene, 'gavl', services.map(read), GABLES);
-  const backSigns = addBackSigns(scene, offers.map(read));
+  paintGables(scene, MAIN_GABLES.map((g, i) => `hovedgavl${i}`), infos.map(read), MAIN_GABLES);
+  paintGables(scene, GABLES.map((g, i) => `gavl${i}`), services.map(read), GABLES);
+  paintGables(scene, ['gavl1', 'gavl0'], offers.map(read), BACK_SIGNS, 'bakplass');
   const uturn = addUturnMark(scene);
   const arrows = addArrows(scene);
   // Maling i veien vises bare når den trengs, og toner inn over fire meter.
@@ -52,10 +52,6 @@ function start() {
     Object.values(arrows).forEach((mark) => { mark.visible = false; });
     choices.forEach((button) => { button.hidden = true; });
   };
-  const showBack = (back) => {
-    backSigns.forEach((sign) => { sign.visible = back; });
-  };
-  showBack(false);
   uturn.visible = false;
   hideArrows();
   let spin = 0, last = null;
@@ -95,7 +91,6 @@ function start() {
     away = null;
     backButton.hidden = true;
     [...services, ...offers].forEach((el) => el.classList.remove('is-on'));
-    showBack(false);
     shown = null;
     yaw = yawGoal = 0;
     dirty = true;
@@ -156,7 +151,6 @@ function start() {
     flying = { from, to: destination(name), began: performance.now() };
     turnButton.hidden = backButton.hidden = true;
     roadMark.visible = false;
-    showBack(false);
     uturn.visible = false;
     [...scenes, ...infos].forEach((el) => el.classList.remove('is-on'));
     caption = reading = undefined;
@@ -199,12 +193,8 @@ function start() {
     camera.aspect = w / h;
     camera.fov = fovFor(w / h);
     camera.updateProjectionMatrix();
-    // Smal skjerm: skiltene rykker inn mot midten, så hele skiltet synes.
+    // Smal skjerm: veimerkingen rykker inn mot midten.
     const narrow = w / h < 0.8;
-    const middle = (BACK_SIGNS[0].z + BACK_SIGNS[1].z) / 2;
-    for (const [list, places] of [[backSigns, BACK_SIGNS]]) {
-      list.forEach((sign, k) => { sign.position.z = places[k].z - (narrow ? Math.sign(places[k].z - middle) * 0.6 : 0); });
-    }
     roadMark.position.x = narrow ? -1.15 : MARK.x;
     roadMark.scale.x = narrow ? 0.8 : 1;
     dirty = true;
@@ -268,7 +258,6 @@ function start() {
     const right = away.choice === 'start';
     const spot = out ? exitAt(out, right) : t < 1 ? turnAt(t, away.z0) : sideAt(next);
     const back = out > 0 || returning(next);
-    showBack(back);
     roadMark.visible = false;
     const riding = t === 1 && !out;
     reveal(uturn, riding && canUturn(next) ? 20 - (spot.x - UTURN.x) : 0);

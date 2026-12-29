@@ -85,7 +85,7 @@ export function makeWorld() {
   scene.add(moon, moon.target);
 
   const length = 220, mid = -80;
-  box(scene, 60, 0.2, length, 0, -0.16, mid, std(0x1a1d22));
+  box(scene, 130, 0.2, length, -35, -0.16, mid, std(0x1a1d22));
   const wet = new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 0.48, metalness: 0, roughnessMap: pattern(128, 128, puddles, 1.5, 55) });
   box(scene, 6, 0.1, length, 0, -0.05, mid, wet).name = 'veibane';
   const paving = std(0x4a4640), kerb = std(0x77716a);
@@ -211,11 +211,11 @@ export function makeWorld() {
   street = side;
   // Inne i sidegaten går z-aksen langs gaten, og s = 1 er gavlenes side -1.
   for (const s of [-1, 1]) {
-    const own = GABLES.filter((g) => Math.sign(g.z - JUNCTION_Z) === -s).map((g) => [g.x - GABLE_LENGTH, g.x + GAP]);
-    houses(s, -12, -52, () => false, 5.5, own);
+    // Kaffe og Te har en glipe bak seg også, så teksten på bakgavlen synes på returen.
+    const own = GABLES.map((g, i) => [g, i < 2 ? GAP : 0]).filter(([g]) => Math.sign(g.z - JUNCTION_Z) === -s)
+      .map(([g, rear]) => [g.x - GABLE_LENGTH - rear, g.x + GAP]);
+    houses(s, -12, -76, () => false, 5.5, own);
   }
-  // Bak gavlhusene står en rekke til, så smugene ikke ender i tomt mørke.
-  for (const s of [-1, 1]) houses(s, -12, -52, () => false, 12);
   street = null;
 
   // Liv på fortauet.
@@ -280,10 +280,10 @@ export function makeWorld() {
 
   // Sidegaten: vei, fortau og lykter. Skiltene settes opp i signs.js.
   const asphalt = new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 0.55, roughnessMap: pattern(128, 128, puddles, 12, 1.5) });
-  box(scene, 47, 0.1, 6, -26.5, -0.05, JUNCTION_Z, asphalt);
+  box(scene, 75, 0.1, 6, -40.5, -0.05, JUNCTION_Z, asphalt);
   for (const s of [-1, 1]) {
-    box(scene, 44.5, 0.12, 2.5, -27.75, -0.031, JUNCTION_Z + 4.25 * s, paving);
-    box(scene, 44.5, 0.14, 0.14, -27.75, -0.021, JUNCTION_Z + 3.05 * s, kerb);
+    box(scene, 72.5, 0.12, 2.5, -41.75, -0.031, JUNCTION_Z + 4.25 * s, paving);
+    box(scene, 72.5, 0.14, 0.14, -41.75, -0.021, JUNCTION_Z + 3.05 * s, kerb);
   }
   for (const [x, s] of SIDE_LAMPS) {
     const z = JUNCTION_Z + 3.6 * s;
@@ -347,9 +347,9 @@ export function makeWorld() {
     ['matpakke', (z, i) => new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18 + (i % 2) * 0.1, 0.32), i % 2 ? trim : std(0xb98a5a))],
   ];
   // Veggen med plass til tekst, vindu under og lampe over.
-  const writable = (house) => {
+  const writable = (house, name = 'veggplass') => {
     const spot = new THREE.Object3D();
-    spot.name = 'veggplass';
+    spot.name = name;
     spot.position.set(0.03, 3.15, 0);
     house.add(spot);
     box(house, 0.04, 0.95, 2.4, 0.01, 0.95, 0, flat(0xc98a4a)).name = 'vindu';
@@ -376,6 +376,14 @@ export function makeWorld() {
       house.add(item);
     });
   });
+  // Returen: Kaffe og Te har en åpen bakgavl, med samme vindu og lampe.
+  for (const i of [0, 1]) {
+    const rear = new THREE.Group();
+    rear.position.x = -GABLE_LENGTH;
+    rear.rotation.y = Math.PI;
+    scene.getObjectByName(`gavl${i}`).add(rear);
+    writable(rear, 'bakplass');
+  }
   [0x5c3f4a, 0x3f5560, 0x6a5134].forEach((color, i) => {
     const place = MAIN_GABLES[i], house = gableHouse(place, color, Math.sign(place.x));
     house.name = `hovedgavl${i}`;

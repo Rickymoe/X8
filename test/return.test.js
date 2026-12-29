@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { JUNCTION_Z, EXIT_Z, sideAt, exitAt, scrollFor, warp, bikeZ, BACK_SIGNS } from '../js/path.js';
+import { JUNCTION_Z, EXIT_Z, sideAt, exitAt, scrollFor, warp, bikeZ, BACK_SIGNS, SIDE_SIGNS } from '../js/path.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} != ${b}`);
 const facing = (heading) => [-Math.sin(heading), -Math.cos(heading)];
@@ -9,7 +9,7 @@ test('ut, U-sving og tilbake til krysset', () => {
   near(sideAt(0).x, -8);
   near(sideAt(1).x, -8);
   near(sideAt(1).z, JUNCTION_Z);
-  assert.ok(sideAt(0.54).x < -43);
+  assert.ok(sideAt(0.54).x < SIDE_SIGNS.at(-1).x - 6);
   near(facing(sideAt(0).heading)[0], -1, 1e-3);
   near(facing(sideAt(1).heading)[0], 1, 1e-3);
 });
