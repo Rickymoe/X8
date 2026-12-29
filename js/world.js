@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { END_Z, PARK_X, JUNCTION_Z, MARK, GABLE } from './path.js';
+import { END_Z, PARK_X, JUNCTION_Z, MARK, GABLES, MAIN_GABLES, GAP, GABLE_LENGTH, SIDE_LAMPS } from './path.js';
 import { makeBike } from './bike.js';
 
 // Gaten: vei fra x = -3 til 3, fortau til husene ved |x| = 5.5.
@@ -134,14 +134,31 @@ export function makeWorld() {
   const lit = [0xffc878, 0xe89a55, 0xf4dcae].map(flat), dark = flat(0x1d2634), curtain = flat(0x9a5a3c);
   const lampGlass = flat(0xffe2a8), soil = std(0x5a3a22), leaf = std(0x2f5a34), bloom = [0xc0453a, 0xd9a13b, 0xd8d2c4].map(flat);
 
-  const houses = (s, from, to, skip) => {
+  // front er avstanden fra midten av gaten til fasaden.
+  // taken: strekk [fra, til] som gavlhus og glipene foran dem har tatt.
+  const houses = (s, from, to, skip, front = 5.5, taken = []) => {
     let z = from;
     while (z > to) {
-      const d = 5 + rnd() * 4, h = 3.2 + rnd() * 2.6, depth = 4 + rnd() * 2, centre = z - d / 2;
-      z -= d + 0.3 + rnd() * 1.2;
+      let d = 5 + rnd() * 4;
+      const h = 3.2 + rnd() * 2.6, depth = 4 + rnd() * 2;
+      const inside = taken.find(([lo, hi]) => z <= hi && z > lo);
+      if (inside) {
+        z = inside[0];
+        continue;
+      }
+      // Huset kortes inn så det stopper der neste strekk begynner.
+      const next = Math.max(to, ...taken.map(([, hi]) => hi).filter((hi) => hi < z));
+      d = Math.min(d, z - next);
+      if (d < 2.6) {
+        z = next;
+        continue;
+      }
+      const centre = z - d / 2;
+      z -= d;
+      if (z > next) z -= Math.min(z - next, 0.3 + rnd() * 1.2);
       // Plass til kaféen på høyre side.
       if (skip(centre, d)) continue;
-      const x = s * (5.5 + depth / 2), face = pick(facades);
+      const x = s * (front + depth / 2), face = pick(facades);
       // Flisene får samme størrelse på alle hus: skaler UV etter veggens mål.
       const shell = new THREE.BoxGeometry(depth, h, d), uv = shell.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (i < 8 ? d : depth) / face.tw, uv.getY(i) * h / face.th);
@@ -155,11 +172,11 @@ export function makeWorld() {
       (street ?? scene).add(wall, top);
 
       // Utstikk regnet fra veggen og ut mot gaten.
-      const out = (n) => s * (5.5 - n);
+      const out = (n) => s * (front - n);
       put('sokler', stoneStep, 0.08, 0.35, d, out(0.04), 0.17, centre);
       put('takrenner', metal, 0.16, 0.1, d + 0.2, out(0.08), h - 0.03, centre);
       put('takrenner', metal, 0.08, h, 0.08, out(0.06), h / 2, centre - d / 2 + 0.15);
-      put('piper', face.material.map === stone ? stoneStep : soil, 0.4, 0.9, 0.4, s * (5.5 + depth * 0.55), h + 1, centre + d * 0.2);
+      put('piper', face.material.map === stone ? stoneStep : soil, 0.4, 0.9, 0.4, s * (front + depth * 0.55), h + 1, centre + d * 0.2);
 
       const door = centre + (rnd() - 0.5) * (d - 2.4);
       put('karmer', frame, 0.06, 1.95, 1.06, out(0.03), 0.98, door);
@@ -188,10 +205,17 @@ export function makeWorld() {
       }
     }
   };
-  houses(1, 16, -185, (c) => c > CAFE_Z - 9 && c < CAFE_Z + 9);
-  houses(-1, 16, -185, (c, d) => c - d / 2 < JUNCTION_Z + 5.5 && c + d / 2 > JUNCTION_Z - 5.5);
+  const taken = (s) => MAIN_GABLES.filter((g) => Math.sign(g.x) === s).map((g) => [g.z - GABLE_LENGTH, g.z + GAP]);
+  houses(1, 16, -185, (c) => c > CAFE_Z - 9 && c < CAFE_Z + 9, 5.5, taken(1));
+  houses(-1, 16, -185, (c, d) => c - d / 2 < JUNCTION_Z + 5.5 && c + d / 2 > JUNCTION_Z - 5.5, 5.5, taken(-1));
   street = side;
-  for (const s of [-1, 1]) houses(s, -12, -48, () => false);
+  // Inne i sidegaten går z-aksen langs gaten, og s = 1 er gavlenes side -1.
+  for (const s of [-1, 1]) {
+    const own = GABLES.filter((g) => Math.sign(g.z - JUNCTION_Z) === -s).map((g) => [g.x - GABLE_LENGTH, g.x + GAP]);
+    houses(s, -12, -52, () => false, 5.5, own);
+  }
+  // Bak gavlhusene står en rekke til, så smugene ikke ender i tomt mørke.
+  for (const s of [-1, 1]) houses(s, -12, -52, () => false, 12);
   street = null;
 
   // Liv på fortauet.
@@ -261,7 +285,7 @@ export function makeWorld() {
     box(scene, 44.5, 0.12, 2.5, -27.75, -0.031, JUNCTION_Z + 4.25 * s, paving);
     box(scene, 44.5, 0.14, 0.14, -27.75, -0.021, JUNCTION_Z + 3.05 * s, kerb);
   }
-  for (const [x, s] of [[-11, -1], [-27, 1], [-39, -1]]) {
+  for (const [x, s] of SIDE_LAMPS) {
     const z = JUNCTION_Z + 3.6 * s;
     box(scene, 0.12, 3.4, 0.12, x, 1.7, z, iron);
     box(scene, 0.06, 0.06, 0.7, x, 3.4, JUNCTION_Z + 3.3 * s, iron);
@@ -278,43 +302,85 @@ export function makeWorld() {
 
   const wood = std(0x5a3a22), trim = std(0xd9c7a0), brass = new THREE.MeshStandardMaterial({ color: 0xbd8b3b, roughness: 0.3, metalness: 0.7 });
 
-  // Tilbygg der gavlen vender mot den som kommer. Teksten males på i signs.js.
-  const gable = new THREE.Group();
-  gable.name = 'gavl';
-  gable.position.set(GABLE.x, 0, GABLE.z);
-  const { width: gw, height: gh } = GABLE;
-  const wine = new THREE.MeshStandardMaterial({ color: 0x6b332b, roughness: 0.9, map: pattern(96, 64, brick, gw / 1.3, gh / 0.45) });
-  box(gable, 3, gh, gw, -1.5, gh / 2, 0, wine);
-  const peak = new THREE.Shape([new THREE.Vector2(-gw / 2 - 0.15, 0), new THREE.Vector2(gw / 2 + 0.15, 0), new THREE.Vector2(0, 0.9)]);
-  const top = new THREE.Mesh(new THREE.ExtrudeGeometry(peak, { depth: 3.1, bevelEnabled: false }), roof);
-  top.rotation.y = Math.PI / 2;
-  top.position.set(-3.05, gh, 0);
-  gable.add(top);
-  // Plassen teksten males på.
-  const spot = new THREE.Object3D();
-  spot.name = 'veggplass';
-  spot.position.set(0.02, 2.95, 0);
-  gable.add(spot);
-  const pane = box(gable, 0.04, 0.95, 2.1, 0.01, 0.95, 0, flat(0xc98a4a));
-  pane.name = 'vindu';
-  box(gable, 0.22, 0.07, 2.3, 0.08, 0.45, 0, trim);
-  box(gable, 0.08, 0.07, 2.3, 0.04, 1.46, 0, trim);
-  for (const z of [-1.08, 0, 1.08]) box(gable, 0.08, 1, 0.06, 0.04, 0.95, z, wood);
-  for (const [z, material] of [[-0.75, brass], [-0.35, iron], [0.4, brass], [0.75, trim]]) {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.36, 12), material);
-    pot.name = 'kanne';
-    pot.position.set(0.1, 0.67, z);
-    gable.add(pot);
-    box(gable, 0.05, 0.05, 0.16, 0.1, 0.8, z + 0.15, material);
-  }
-  // Lampe over teksten.
-  box(gable, 0.35, 0.04, 0.04, 0.17, 4.25, 0, iron);
-  box(gable, 0.14, 0.1, 0.6, 0.36, 4.2, 0, flat(0xffe2a8));
-  const shine = new THREE.Sprite(new THREE.SpriteMaterial(soft(0.5)));
-  shine.position.set(0.45, 4.15, 0);
-  shine.scale.set(1.4, 0.8, 1);
-  gable.add(shine);
-  scene.add(gable);
+  // Gavlhus med gavlen mot den som kommer. Teksten males på i signs.js.
+  const edge = std(0x8a7a6a), slate = std(0x3b3440);
+  const gableHouse = ({ x, z, yaw, width: gw, height: gh }, color, inward) => {
+    const house = new THREE.Group();
+    house.position.set(x, 0, z);
+    house.rotation.y = yaw;
+    const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.9, map: pattern(96, 64, brick, gw / 1.3, gh / 0.45) });
+    const length = GABLE_LENGTH, rise = 1.2;
+    box(house, length, gh, gw, -length / 2, gh / 2, 0, paint);
+    const peak = new THREE.Shape([new THREE.Vector2(-gw / 2, 0), new THREE.Vector2(gw / 2, 0), new THREE.Vector2(0, rise)]);
+    const attic = new THREE.Mesh(new THREE.ExtrudeGeometry(peak, { depth: length, bevelEnabled: false }), std(color));
+    attic.rotation.y = -Math.PI / 2;
+    attic.position.set(0, gh, 0);
+    house.add(attic);
+    // Takflatene, med en lys vindski så formen synes i mørket.
+    const slope = Math.atan2(rise, gw / 2), span = Math.hypot(rise, gw / 2) + 0.25;
+    for (const side of [-1, 1]) {
+      const tilt = side * slope;
+      const roofing = box(house, length + 0.2, 0.1, span, -length / 2 + 0.1, gh + rise / 2 + 0.08, side * gw / 4, slate);
+      const board = box(house, 0.08, 0.14, span, 0.22, gh + rise / 2 + 0.08, side * gw / 4, edge);
+      roofing.rotation.x = board.rotation.x = tilt;
+    }
+    // Vinduer i veggen mot gaten.
+    house.updateMatrix();
+    street = house;
+    for (const wx of [-1.3, -3.6, -5.9]) for (const wy of [1.3, 3]) {
+      // Samles med de andre vinduene, så de tegnes i ett kall.
+      put('karmer', frame, 0.9, 0.99, 0.05, wx, wy, inward * (gw / 2 + 0.02));
+      put('vinduer', rnd() < 0.5 ? pick(lit) : dark, 0.74, 0.83, 0.03, wx, wy, inward * (gw / 2 + 0.04));
+    }
+    street = null;
+    scene.add(house);
+    return house;
+  };
+
+  // Varene i vinduet, én sort per tjeneste.
+  const can = (r, h, material) => new THREE.Mesh(new THREE.CylinderGeometry(r * 0.75, r, h, 12), material);
+  const loaf = std(0xc98a3e), bun = new THREE.SphereGeometry(0.17, 14, 10);
+  const goods = [
+    ['kanne', (z, i) => can(0.14, 0.36, i % 2 ? iron : brass)],
+    ['teboks', (z, i) => can(0.12, 0.3, i % 2 ? std(0x2f5a34) : std(0x8d2a24))],
+    ['brød', () => { const m = new THREE.Mesh(bun, loaf); m.scale.set(1, 0.6, 1.3); return m; }],
+    ['matpakke', (z, i) => new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18 + (i % 2) * 0.1, 0.32), i % 2 ? trim : std(0xb98a5a))],
+  ];
+  // Veggen med plass til tekst, vindu under og lampe over.
+  const writable = (house) => {
+    const spot = new THREE.Object3D();
+    spot.name = 'veggplass';
+    spot.position.set(0.03, 3.15, 0);
+    house.add(spot);
+    box(house, 0.04, 0.95, 2.4, 0.01, 0.95, 0, flat(0xc98a4a)).name = 'vindu';
+    box(house, 0.22, 0.07, 2.6, 0.08, 0.45, 0, trim);
+    box(house, 0.08, 0.07, 2.6, 0.04, 1.46, 0, trim);
+    for (const z of [-1.23, 0, 1.23]) box(house, 0.08, 1, 0.06, 0.04, 0.95, z, wood);
+    // Lampe over teksten.
+    box(house, 0.35, 0.04, 0.04, 0.17, 5.15, 0, iron);
+    box(house, 0.14, 0.1, 0.6, 0.36, 5.1, 0, flat(0xffe2a8));
+    const shine = new THREE.Sprite(new THREE.SpriteMaterial(soft(0.5)));
+    shine.position.set(0.45, 5.05, 0);
+    shine.scale.set(1.4, 0.8, 1);
+    house.add(shine);
+  };
+  [0x6b332b, 0x2f4f42, 0x7d5a2a, 0x2f425c].forEach((color, i) => {
+    const place = GABLES[i], house = gableHouse(place, color, -Math.sign(place.z - JUNCTION_Z));
+    house.name = `gavl${i}`;
+    writable(house);
+    const [name, make] = goods[i];
+    [-0.85, -0.4, 0.4, 0.85].forEach((z, k) => {
+      const item = make(z, k);
+      item.name = name;
+      item.position.set(0.12, name === 'brød' ? 0.6 : 0.66, z);
+      house.add(item);
+    });
+  });
+  [0x5c3f4a, 0x3f5560, 0x6a5134].forEach((color, i) => {
+    const place = MAIN_GABLES[i], house = gableHouse(place, color, Math.sign(place.x));
+    house.name = `hovedgavl${i}`;
+    writable(house);
+  });
 
   // Kaféen: fasaden vender mot gaten (-x), med et grunt rom bak vinduene.
   const cafe = new THREE.Group();

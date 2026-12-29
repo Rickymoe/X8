@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
-import { SIGNS, SIDE_SIGNS, BACK_SIGNS, MARK, UTURN, ARROWS, GABLE } from './path.js';
+import { SIDE_SIGNS, BACK_SIGNS, MARK, UTURN, ARROWS } from './path.js';
 
 // Teksten tegnes på et lerret og legges på skiltet. Kilden er HTML-en.
 function face(title, body) {
@@ -31,7 +31,7 @@ function face(title, body) {
   return texture;
 }
 
-export function addSigns(scene, texts, places = SIGNS, facing = 0) {
+export function addSigns(scene, texts, places, facing = 0) {
   const iron = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.8 });
   return places.map(({ x, z }, i) => {
     const sign = new THREE.Group();
@@ -76,8 +76,6 @@ export function addCafeSign(scene) {
   cafe.add(board);
 }
 
-// Kaffe står malt på gavlen, så bare de andre tjenestene har skilt.
-export const addSideSigns = (scene, texts) => addSigns(scene, texts.slice(1), SIDE_SIGNS.slice(1), Math.PI / 2);
 export const addBackSigns = (scene, texts) => addSigns(scene, texts, BACK_SIGNS, -Math.PI / 2);
 
 // Maling på asfalten. draw tegner på et lerret der toppen peker fremover.
@@ -153,35 +151,36 @@ export function addUturnMark(scene) {
   return mark;
 }
 
-// Tekst malt rett på mursteinen.
-export function paintGable(scene, { title, body }) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 560;
-  canvas.height = 500;
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#f6e4b8';
-  g.textAlign = 'center';
-  g.font = '800 150px Georgia, serif';
-  g.fillText(title.toUpperCase(), 280, 140, 530);
-  g.fillRect(90, 180, 380, 10);
-  g.font = '600 62px system-ui, sans-serif';
-  let line = '', y = 275;
-  for (const word of body.split(' ')) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && g.measureText(next).width > 520) {
-      g.fillText(line, 280, y);
-      line = word;
-      y += 76;
-    } else line = next;
-  }
-  g.fillText(line, 280, y);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  const width = GABLE.width - 0.2;
-  const paint = new THREE.Mesh(new THREE.PlaneGeometry(width, width * canvas.height / canvas.width),
-    new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
-  paint.rotation.y = Math.PI / 2;
-  scene.getObjectByName('veggplass').add(paint);
-  return paint;
+// Tekst malt rett på mursteinen, én gavl per tekst.
+export function paintGables(scene, names, texts, places) {
+  texts.forEach(({ title, body }, i) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 520;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#f6e4b8';
+    g.textAlign = 'center';
+    g.font = '800 140px Georgia, serif';
+    g.fillText(title.toUpperCase(), 320, 140, 620);
+    g.fillRect(130, 180, 380, 10);
+    g.font = '600 64px system-ui, sans-serif';
+    let line = '', y = 275;
+    for (const word of body.split(' ')) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && g.measureText(next).width > 600) {
+        g.fillText(line, 320, y);
+        line = word;
+        y += 80;
+      } else line = next;
+    }
+    g.fillText(line, 320, y);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    const width = places[i].width - 0.3;
+    const paint = new THREE.Mesh(new THREE.PlaneGeometry(width, width * canvas.height / canvas.width),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
+    paint.rotation.y = Math.PI / 2;
+    scene.getObjectByName(`${names}${i}`).getObjectByName('veggplass').add(paint);
+  });
 }

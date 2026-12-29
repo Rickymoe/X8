@@ -28,8 +28,22 @@ export const ARROWS = {
   kafe: { x: -2, z: JUNCTION_Z - 1.5, width: 2.2, length: 6 },
   start: { x: -2, z: JUNCTION_Z + 1.5, width: 2.2, length: 6 },
 };
-// Tilbygget med Kaffe malt på gavlen, på venstre fortau.
-export const GABLE = { x: -16, z: JUNCTION_Z + 3.95, width: 3, height: 4.4 };
+// Gavlhusene står i husrekken. Huset foran er tatt ut, så gavlen kommer frem.
+export const FRONT = 5.5, GAP = 6.5, GABLE_LENGTH = 7.5;
+const YAW = 0.2;
+// Midten av gavlen, målt fra midten av gaten, når hjørnet står i rekken.
+const gableOffset = (width) => FRONT + (width / 2) * Math.cos(YAW);
+export const GABLES = SIDE_SIGNS.map(({ x }, i) => {
+  const side = i % 2 ? -1 : 1, width = 4;
+  return { x, z: JUNCTION_Z + side * gableOffset(width), yaw: YAW * side, width, height: 5 };
+});
+// Hovedgaten: gavlen står litt forbi lesestedet, så hele veggen synes.
+export const MAIN_GABLES = SIGNS.map(({ x, z }) => {
+  const side = Math.sign(x), width = 4;
+  return { x: side * gableOffset(width), z: z - 5, yaw: -Math.PI / 2 - side * YAW, width, height: 5 };
+});
+// Lyktene i sidegaten: [x, side].
+export const SIDE_LAMPS = [[-7, -1], [-36, 1], [-44, -1]];
 const SIDE_START = -8, SIDE_END = -43, LANE = 1.2;
 // Andeler av scrollen i sidegaten: ut, U-sving, tilbake.
 const TURN_IN = 0.42, TURN_OUT = 0.66;

@@ -29,5 +29,5 @@ test('fortauet har liv', () => {
   for (const name of ['benk', 'postkasse', 'blomsterkasse']) assert.ok(all((o) => o.name === name).length, name);
 });
 test('detaljene tegnes samlet', () => {
-  assert.ok(all((o) => o.isMesh || o.isSprite).length < 640);
+  assert.ok(all((o) => o.isMesh || o.isSprite).length < 680);
 });

@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
-import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
-import { addSigns, paintGable, addSideSigns, addBackSigns, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
+import { progress, warp, bikeX, bikeZ, cameraAt, fovFor, captionAt, signAt, signP, dragYaw, turn, directed, SIGNS, GABLES, MAIN_GABLES, SIDE_SIGNS, BACK_SIGNS, EXIT_Z, sideAt, turnAt, exitAt, returning, scrollFor, rideView, canTurn, canUturn, AFTER_UTURN, MARK, UTURN, ARROWS, junctionAhead, flight, destination } from './path.js';
+import { paintGables, addBackSigns, addRoadMark, addUturnMark, addArrows, addCafeSign } from './signs.js';
 import { makeBike, WHEEL_R } from './bike.js';
 import { makeWorld, lightLamps } from './world.js';
 
@@ -38,9 +38,8 @@ function start() {
   scene.add(bike.group);
   addCafeSign(scene);
   const read = (el) => ({ title: el.querySelector('h3').textContent, body: el.querySelector('p').textContent });
-  const signs = addSigns(scene, infos.map(read));
-  const sideSigns = addSideSigns(scene, services.map(read));
-  paintGable(scene, read(services[0]));
+  paintGables(scene, 'hovedgavl', infos.map(read), MAIN_GABLES);
+  paintGables(scene, 'gavl', services.map(read), GABLES);
   const backSigns = addBackSigns(scene, offers.map(read));
   const uturn = addUturnMark(scene);
   const arrows = addArrows(scene);
@@ -54,7 +53,6 @@ function start() {
     choices.forEach((button) => { button.hidden = true; });
   };
   const showBack = (back) => {
-    sideSigns.forEach((sign) => { sign.visible = !back; });
     backSigns.forEach((sign) => { sign.visible = back; });
   };
   showBack(false);
@@ -92,7 +90,6 @@ function start() {
     uturnButton.hidden = true;
     uturn.visible = false;
     hideArrows();
-    signs.forEach((sign) => { sign.visible = true; });
     film.classList.remove('is-side');
     scrollTo({ top: place(), behavior: 'instant' });
     away = null;
@@ -204,9 +201,8 @@ function start() {
     camera.updateProjectionMatrix();
     // Smal skjerm: skiltene rykker inn mot midten, så hele skiltet synes.
     const narrow = w / h < 0.8;
-    signs.forEach((sign, k) => { sign.position.x = Math.sign(SIGNS[k].x) * (narrow ? 1.7 : Math.abs(SIGNS[k].x)); });
-    const middle = (SIDE_SIGNS[0].z + SIDE_SIGNS[1].z) / 2;
-    for (const [list, places] of [[sideSigns, SIDE_SIGNS.slice(1)], [backSigns, BACK_SIGNS]]) {
+    const middle = (BACK_SIGNS[0].z + BACK_SIGNS[1].z) / 2;
+    for (const [list, places] of [[backSigns, BACK_SIGNS]]) {
       list.forEach((sign, k) => { sign.position.z = places[k].z - (narrow ? Math.sign(places[k].z - middle) * 0.6 : 0); });
     }
     roadMark.position.x = narrow ? -1.15 : MARK.x;
@@ -274,7 +270,6 @@ function start() {
     const back = out > 0 || returning(next);
     showBack(back);
     roadMark.visible = false;
-    signs.forEach((sign) => { sign.visible = out > 0; });
     const riding = t === 1 && !out;
     reveal(uturn, riding && canUturn(next) ? 20 - (spot.x - UTURN.x) : 0);
     const atJunction = riding && junctionAhead(next) && !away.choice;
